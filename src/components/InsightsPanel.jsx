@@ -1,9 +1,178 @@
 import React, { useMemo } from 'react';
+import { SYSTEMS } from '../utils/constants';
 
 const SYSTEM_LABELS = { capitalism: 'Capitalism', democracy: 'Democracy', islam: 'Islam', socialism: 'Socialism' };
+const SYSTEM_COLORS = Object.fromEntries(SYSTEMS.map((s) => [s.key, s.color]));
 
 function pct(v) {
   return `${(v * 100).toFixed(1)}%`;
+}
+
+function money(v) {
+  return `$${Math.round(v).toLocaleString()}`;
+}
+
+// What "best for people" means here: each metric from the final simulated
+// year, weighted by how directly it affects ordinary lives. Weights sum to 1.
+// `label` is used in the weight legend; `prose` is the lowercase phrase used
+// inside generated sentences.
+const WINNER_METRICS = [
+  { key: 'poverty_rate', label: 'Poverty rate', prose: 'poverty rate', weight: 0.18, higherIsBetter: false, fmt: pct },
+  { key: 'gdp_per_capita', label: 'Average wealth', prose: 'average wealth', weight: 0.14, higherIsBetter: true, fmt: money },
+  { key: 'social_stability', label: 'Social stability', prose: 'social stability', weight: 0.12, higherIsBetter: true, fmt: pct },
+  { key: 'crime_rate', label: 'Crime rate', prose: 'crime rate', weight: 0.1, higherIsBetter: false, fmt: pct },
+  { key: 'gini', label: 'Inequality (Gini)', prose: 'inequality (Gini)', weight: 0.1, higherIsBetter: false, fmt: (v) => v.toFixed(2) },
+  { key: 'healthcare_access', label: 'Healthcare access', prose: 'healthcare access', weight: 0.1, higherIsBetter: true, fmt: pct },
+  { key: 'unemployment_rate', label: 'Unemployment', prose: 'unemployment', weight: 0.08, higherIsBetter: false, fmt: pct },
+  { key: 'education_level', label: 'Education level', prose: 'education level', weight: 0.07, higherIsBetter: true, fmt: (v) => v.toFixed(2) },
+  {
+    key: 'mobility',
+    label: 'Born-poor-stay-poor link',
+    prose: 'the born-poor-stay-poor link',
+    weight: 0.06,
+    higherIsBetter: false,
+    fmt: (v) => v.toFixed(2),
+  },
+  { key: 'population_growth', label: 'Population survival', prose: 'population survival', weight: 0.05, higherIsBetter: true, fmt: (v) => `${v.toFixed(2)}×` },
+];
+
+// The metric where a system fell furthest behind its rivals: lowest
+// normalized score, ties broken toward the more important metric.
+function worstMetric(entry) {
+  const worst = entry.contributions.reduce((a, b) =>
+    b.normalized < a.normalized || (b.normalized === a.normalized && b.weight > a.weight) ? b : a
+  );
+  return worst.normalized < 0.5 ? worst : null;
+}
+
+// Rank the four systems on a 0-100 wellbeing score built from their
+// final-year metrics, normalized against each other (min-max per metric).
+function computeRanking(metricsHistory) {
+  const finals = {};
+  for (const key of Object.keys(SYSTEM_LABELS)) {
+    const history = metricsHistory[key] || {};
+    const years = Object.keys(history).map(Number).sort((a, b) => a - b);
+    if (years.length < 2) continue;
+    const first = history[years[0]];
+    const last = history[years[years.length - 1]];
+    finals[key] = {
+      ...last,
+      population_growth: first.population > 0 ? last.population / first.population : 0,
+    };
+  }
+
+  const keys = Object.keys(finals);
+  if (keys.length < 2) return null;
+
+  const ranking = keys.map((key) => ({ key, score: 0, contributions: [], final: finals[key] }));
+
+  for (const metric of WINNER_METRICS) {
+    const values = keys.map((k) => finals[k][metric.key] ?? 0);
+    const min = Math.min(...values);
+    const max = Math.max(...values);
+    const span = max - min;
+    for (const entry of ranking) {
+      const raw = finals[entry.key][metric.key] ?? 0;
+      let normalized = span === 0 ? 0.5 : (raw - min) / span;
+      if (!metric.higherIsBetter) normalized = 1 - normalized;
+      entry.score += normalized * metric.weight;
+      entry.contributions.push({ ...metric, raw, normalized });
+    }
+  }
+
+  for (const entry of ranking) {
+    entry.score = Math.round(entry.score * 100);
+    entry.collapsed = entry.final.population < 10;
+    entry.contributions.sort((a, b) => b.normalized * b.weight - a.normalized * a.weight);
+  }
+
+  // A society that died out can't win, whatever its per-capita numbers say.
+  ranking.sort((a, b) => (a.collapsed !== b.collapsed ? (a.collapsed ? 1 : -1) : b.score - a.score));
+  return ranking;
+}
+
+function buildVerdict(ranking) {
+  const winner = ranking[0];
+  const runnerUp = ranking[1];
+  const name = SYSTEM_LABELS[winner.key];
+
+  const strengths = winner.contributions.filter((c) => c.normalized >= 0.5).slice(0, 3);
+  const weakness = worstMetric(winner);
+
+  const parts = [];
+  parts.push(
+    `With the current parameters, ${name} delivered the best overall life for its people, scoring ` +
+      `${winner.score}/100 against ${runnerUp.score}/100 for second-place ${SYSTEM_LABELS[runnerUp.key]}.`
+  );
+  if (strengths.length > 0) {
+    parts.push(
+      `It won mainly on ${strengths
+        .map((s) => `${s.prose} (${s.fmt(s.raw)})`)
+        .join(', ')} — the areas where it beat or matched every rival.`
+    );
+  }
+  if (weakness) {
+    parts.push(`Its weakest point relative to the others was ${weakness.prose}, ending at ${weakness.fmt(weakness.raw)}.`);
+  }
+  return parts.join(' ');
+}
+
+function loserNote(entry) {
+  if (entry.collapsed) {
+    return `Its population effectively collapsed (${entry.final.population.toLocaleString()} people left), so no per-person metric can redeem it.`;
+  }
+  const worst = worstMetric(entry);
+  return worst
+    ? `Fell furthest behind on ${worst.prose}, at ${worst.fmt(worst.raw)}.`
+    : 'A close, balanced runner-up across the board.';
+}
+
+function WinnerSection({ ranking }) {
+  if (!ranking) return null;
+  const winner = ranking[0];
+
+  return (
+    <div className="mb-8">
+      <div
+        className="rounded-lg p-5 mb-4 border"
+        style={{ borderColor: SYSTEM_COLORS[winner.key], backgroundColor: `${SYSTEM_COLORS[winner.key]}14` }}
+      >
+        <div className="flex items-center gap-3 mb-2">
+          <span className="text-3xl">🏆</span>
+          <h3 className="text-2xl font-bold" style={{ color: SYSTEM_COLORS[winner.key] }}>
+            Winner: {SYSTEM_LABELS[winner.key]}
+          </h3>
+        </div>
+        <p className="text-sm text-gray-200">{buildVerdict(ranking)}</p>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 mb-3">
+        {ranking.map((entry, i) => (
+          <div key={entry.key} className="bg-slate-900/60 rounded-lg p-4">
+            <div className="flex items-baseline justify-between mb-1">
+              <span className="font-bold" style={{ color: SYSTEM_COLORS[entry.key] }}>
+                #{i + 1} {SYSTEM_LABELS[entry.key]}
+              </span>
+              <span className="text-xl font-bold">{entry.score}</span>
+            </div>
+            <div className="h-2 bg-slate-700 rounded overflow-hidden mb-2">
+              <div
+                className="h-full rounded"
+                style={{ width: `${entry.score}%`, backgroundColor: SYSTEM_COLORS[entry.key] }}
+              />
+            </div>
+            <p className="text-xs text-gray-400">{loserNote(entry)}</p>
+          </div>
+        ))}
+      </div>
+
+      <p className="text-xs text-gray-500">
+        The score is a weighted mix of final-year outcomes, normalized across the four systems:{' '}
+        {WINNER_METRICS.map((m) => `${m.label} ${Math.round(m.weight * 100)}%`).join(', ')}. Change the
+        parameters and a different system can win — that is the point of the simulator.
+      </p>
+    </div>
+  );
 }
 
 function trendWord(delta, goodDirection = 'down') {
@@ -141,6 +310,8 @@ export default function InsightsPanel({ metricsHistory, parameters, trackedHisto
     [metricsHistory, parameters, trackedHistory]
   );
 
+  const ranking = useMemo(() => computeRanking(metricsHistory), [metricsHistory]);
+
   const hasAnyStory = Object.values(stories).some(Boolean);
 
   if (!hasAnyStory) {
@@ -158,6 +329,8 @@ export default function InsightsPanel({ metricsHistory, parameters, trackedHisto
         This is an automatically generated, non-technical explanation of the numbers above — what changed, and which
         parameters most plausibly caused it.
       </p>
+
+      <WinnerSection ranking={ranking} />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {Object.entries(stories).map(([key, lines]) =>
