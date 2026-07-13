@@ -7,7 +7,7 @@ import AssumptionsPanel from './AssumptionsPanel';
 import ReportGenerator from './ReportGenerator';
 import { DEFAULT_PARAMETERS } from '../utils/constants';
 
-const NUM_YEARS = 200;
+const NUM_YEARS = 1000;
 
 function cloneDefaultParameters() {
   return JSON.parse(JSON.stringify(DEFAULT_PARAMETERS));
@@ -111,7 +111,7 @@ export default function Dashboard() {
     <div className="dashboard min-h-screen bg-slate-900 text-white p-6">
       <h1 className="text-4xl font-bold mb-2">Systems Simulation Lab</h1>
       <p className="text-gray-400 mb-6">
-        Compare Capitalism, Islam, and Socialism over 200 years with {parameters.general.num_agents.toLocaleString()} agents
+        Compare Capitalism, Islam, and Socialism over 1000 years with {parameters.general.num_agents.toLocaleString()} agents
       </p>
 
       <ControlPanel

@@ -169,7 +169,7 @@ export class SimulationEngine {
     return snapshot;
   }
 
-  run_simulation(num_years = 200) {
+  run_simulation(num_years = 1000) {
     this.calculate_metrics(0);
     if (this.metric_callback) this.metric_callback(0, this.metrics_history);
 

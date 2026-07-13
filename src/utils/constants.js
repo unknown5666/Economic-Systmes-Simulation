@@ -56,7 +56,7 @@ export const DEFAULT_PARAMETERS = {
 
   general: {
     num_agents: 1000,
-    num_years: 200,
+    num_years: 1000,
     initial_gini: 0.65,
     poverty_line: 20000,
     crime_rate_coefficient: 0.08,
