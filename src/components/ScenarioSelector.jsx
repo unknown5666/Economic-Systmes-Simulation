@@ -1,18 +1,18 @@
 import React from 'react';
-
-const SCENARIOS = [
-  { id: 'default', label: 'Default Parameters' },
-  { id: 'high_enforcement', label: 'High Zakat Enforcement (Islam)' },
-  { id: 'low_corruption', label: 'Low Corruption (Socialism)' },
-  { id: 'low_evasion', label: 'Low Tax Evasion (Capitalism)' },
-];
+import { SCENARIO_PRESETS } from '../utils/constants';
 
 export default function ScenarioSelector({ onScenarioSelect, currentScenario }) {
+  const active = SCENARIO_PRESETS.find((s) => s.id === currentScenario);
+
   return (
     <div className="bg-slate-800 p-6 rounded-lg my-8">
-      <h3 className="text-xl font-bold mb-4">Scenarios</h3>
+      <h3 className="text-xl font-bold mb-1">Scenario Presets</h3>
+      <p className="text-xs text-gray-400 mb-4">
+        Each preset sets the sliders to values matching a real historical setting, then you press{' '}
+        <strong>Start Simulation</strong> (in Controls) to run it. You can still fine-tune any slider afterwards.
+      </p>
       <div className="flex gap-3 flex-wrap">
-        {SCENARIOS.map((scenario) => (
+        {SCENARIO_PRESETS.map((scenario) => (
           <button
             key={scenario.id}
             onClick={() => onScenarioSelect(scenario.id)}
@@ -24,9 +24,7 @@ export default function ScenarioSelector({ onScenarioSelect, currentScenario }) 
           </button>
         ))}
       </div>
-      <p className="text-xs text-gray-400 mt-3">
-        Scenario presets are a placeholder for a future release — adjust individual sliders above for now.
-      </p>
+      {active && <p className="text-sm text-gray-300 mt-4">{active.description}</p>}
     </div>
   );
 }

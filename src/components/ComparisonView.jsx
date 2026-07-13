@@ -11,6 +11,19 @@ import {
   AreaChart,
   Area,
 } from 'recharts';
+import { SYSTEMS } from '../utils/constants';
+
+function systemLines() {
+  return SYSTEMS.map((s) => (
+    <Line key={s.key} type="monotone" dataKey={s.key} stroke={s.color} dot={false} name={s.label} />
+  ));
+}
+
+function systemAreas() {
+  return SYSTEMS.map((s) => (
+    <Area key={s.key} type="monotone" dataKey={s.key} fill={s.color} stroke={s.color} fillOpacity={0.25} name={s.label} />
+  ));
+}
 
 export default function ComparisonView({ metricsHistory, maxYear }) {
   const prepareChartData = useMemo(() => {
@@ -18,9 +31,11 @@ export default function ComparisonView({ metricsHistory, maxYear }) {
       const data = [];
       for (let year = 0; year <= maxYear; year++) {
         const point = { year };
-        if (metricsHistory.capitalism[year]) point.capitalism = metricsHistory.capitalism[year][metricKey];
-        if (metricsHistory.islam[year]) point.islam = metricsHistory.islam[year][metricKey];
-        if (metricsHistory.socialism[year]) point.socialism = metricsHistory.socialism[year][metricKey];
+        SYSTEMS.forEach((s) => {
+          if (metricsHistory[s.key] && metricsHistory[s.key][year]) {
+            point[s.key] = metricsHistory[s.key][year][metricKey];
+          }
+        });
         data.push(point);
       }
       return data;
@@ -46,15 +61,13 @@ export default function ComparisonView({ metricsHistory, maxYear }) {
             <YAxis />
             <Tooltip />
             <Legend />
-            <Line type="monotone" dataKey="capitalism" stroke="#ef4444" dot={false} />
-            <Line type="monotone" dataKey="islam" stroke="#22c55e" dot={false} />
-            <Line type="monotone" dataKey="socialism" stroke="#3b82f6" dot={false} />
+            {systemLines()}
           </LineChart>
         </ResponsiveContainer>
       </div>
 
       <div>
-        <h3 className="text-xl font-bold mb-4">Poverty Rate (%)</h3>
+        <h3 className="text-xl font-bold mb-4">Poverty Rate (% of Adults)</h3>
         <ResponsiveContainer width="100%" height={350}>
           <AreaChart data={prepareChartData('poverty_rate')}>
             <CartesianGrid strokeDasharray="3 3" />
@@ -62,10 +75,22 @@ export default function ComparisonView({ metricsHistory, maxYear }) {
             <YAxis />
             <Tooltip formatter={(value) => `${(value * 100).toFixed(1)}%`} />
             <Legend />
-            <Area type="monotone" dataKey="capitalism" fill="#ef4444" stroke="#ef4444" fillOpacity={0.3} />
-            <Area type="monotone" dataKey="islam" fill="#22c55e" stroke="#22c55e" fillOpacity={0.3} />
-            <Area type="monotone" dataKey="socialism" fill="#3b82f6" stroke="#3b82f6" fillOpacity={0.3} />
+            {systemAreas()}
           </AreaChart>
+        </ResponsiveContainer>
+      </div>
+
+      <div>
+        <h3 className="text-xl font-bold mb-4">Population</h3>
+        <ResponsiveContainer width="100%" height={350}>
+          <LineChart data={prepareChartData('population')}>
+            <CartesianGrid strokeDasharray="3 3" />
+            <XAxis dataKey="year" />
+            <YAxis />
+            <Tooltip />
+            <Legend />
+            {systemLines()}
+          </LineChart>
         </ResponsiveContainer>
       </div>
 
@@ -78,9 +103,21 @@ export default function ComparisonView({ metricsHistory, maxYear }) {
             <YAxis domain={[0, 100]} />
             <Tooltip formatter={(value) => `${value.toFixed(1)}%`} />
             <Legend />
-            <Line type="monotone" dataKey="capitalism" stroke="#ef4444" dot={false} />
-            <Line type="monotone" dataKey="islam" stroke="#22c55e" dot={false} />
-            <Line type="monotone" dataKey="socialism" stroke="#3b82f6" dot={false} />
+            {systemLines()}
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
+
+      <div>
+        <h3 className="text-xl font-bold mb-4">Intergenerational Mobility Lock-In (inheritance ↔ wealth correlation — higher = born poor, stay poor)</h3>
+        <ResponsiveContainer width="100%" height={350}>
+          <LineChart data={prepareChartData('mobility')}>
+            <CartesianGrid strokeDasharray="3 3" />
+            <XAxis dataKey="year" />
+            <YAxis domain={[0, 1]} />
+            <Tooltip formatter={(value) => value.toFixed(2)} />
+            <Legend />
+            {systemLines()}
           </LineChart>
         </ResponsiveContainer>
       </div>
@@ -94,9 +131,7 @@ export default function ComparisonView({ metricsHistory, maxYear }) {
             <YAxis />
             <Tooltip formatter={(value) => `${value.toFixed(1)} years`} />
             <Legend />
-            <Line type="monotone" dataKey="capitalism" stroke="#ef4444" dot={false} />
-            <Line type="monotone" dataKey="islam" stroke="#22c55e" dot={false} />
-            <Line type="monotone" dataKey="socialism" stroke="#3b82f6" dot={false} />
+            {systemLines()}
           </LineChart>
         </ResponsiveContainer>
       </div>
@@ -110,9 +145,7 @@ export default function ComparisonView({ metricsHistory, maxYear }) {
             <YAxis domain={[0, 1]} />
             <Tooltip formatter={(value) => `${(value * 100).toFixed(0)}`} />
             <Legend />
-            <Line type="monotone" dataKey="capitalism" stroke="#ef4444" dot={false} />
-            <Line type="monotone" dataKey="islam" stroke="#22c55e" dot={false} />
-            <Line type="monotone" dataKey="socialism" stroke="#3b82f6" dot={false} />
+            {systemLines()}
           </LineChart>
         </ResponsiveContainer>
       </div>
@@ -126,9 +159,7 @@ export default function ComparisonView({ metricsHistory, maxYear }) {
             <YAxis />
             <Tooltip formatter={(value) => `$${value.toLocaleString(undefined, { maximumFractionDigits: 0 })}`} />
             <Legend />
-            <Line type="monotone" dataKey="capitalism" stroke="#ef4444" dot={false} />
-            <Line type="monotone" dataKey="islam" stroke="#22c55e" dot={false} />
-            <Line type="monotone" dataKey="socialism" stroke="#3b82f6" dot={false} />
+            {systemLines()}
           </LineChart>
         </ResponsiveContainer>
       </div>
@@ -142,15 +173,13 @@ export default function ComparisonView({ metricsHistory, maxYear }) {
             <YAxis />
             <Tooltip formatter={(value) => `${(value * 100).toFixed(1)}%`} />
             <Legend />
-            <Area type="monotone" dataKey="capitalism" fill="#ef4444" stroke="#ef4444" fillOpacity={0.3} />
-            <Area type="monotone" dataKey="islam" fill="#22c55e" stroke="#22c55e" fillOpacity={0.3} />
-            <Area type="monotone" dataKey="socialism" fill="#3b82f6" stroke="#3b82f6" fillOpacity={0.3} />
+            {systemAreas()}
           </AreaChart>
         </ResponsiveContainer>
       </div>
 
       <div>
-        <h3 className="text-xl font-bold mb-4">Marriage vs. Divorce Rate (%)</h3>
+        <h3 className="text-xl font-bold mb-4">Marriage Rate (%)</h3>
         <ResponsiveContainer width="100%" height={350}>
           <LineChart data={prepareChartData('marriage_rate')}>
             <CartesianGrid strokeDasharray="3 3" />
@@ -158,9 +187,7 @@ export default function ComparisonView({ metricsHistory, maxYear }) {
             <YAxis />
             <Tooltip formatter={(value) => `${(value * 100).toFixed(1)}%`} />
             <Legend />
-            <Line type="monotone" dataKey="capitalism" stroke="#ef4444" dot={false} name="Marriage (Capitalism)" />
-            <Line type="monotone" dataKey="islam" stroke="#22c55e" dot={false} name="Marriage (Islam)" />
-            <Line type="monotone" dataKey="socialism" stroke="#3b82f6" dot={false} name="Marriage (Socialism)" />
+            {systemLines()}
           </LineChart>
         </ResponsiveContainer>
       </div>

@@ -8,6 +8,10 @@ export function resetAgentIdCounter() {
   nextIdBySystem = {};
 }
 
+// Absolute ceiling on working age: whatever the retirement slider says,
+// nobody works past 80.
+export const HARD_MAX_WORKING_AGE = 80;
+
 export class Agent {
   constructor(
     age,
@@ -20,6 +24,7 @@ export class Agent {
     this.age = age;
     this.wealth = initial_wealth;
     this.income = 0;
+    this.capital_income = 0;
     this.consumption = 0;
     this.productivity = productivity !== null ? productivity : clampNormal(50, 15, 10, 100);
     this.has_enterprise = false;
@@ -36,7 +41,7 @@ export class Agent {
     this.government_aid_received = 0;
     this.jizya_paid = 0;
     this.generation = generation;
-    this.employment = true;
+    this.employment = age >= 18 && age <= HARD_MAX_WORKING_AGE;
     this.employment_history = [];
     this.alive = true;
     this.children = [];
@@ -51,7 +56,15 @@ export class Agent {
     if (this.events.length > 60) this.events.shift();
   }
 
-  work(baseline_wage, unemployment_rate) {
+  can_work(min_working_age, retirement_age) {
+    return this.age >= min_working_age && this.age <= Math.min(retirement_age, HARD_MAX_WORKING_AGE);
+  }
+
+  work(baseline_wage, unemployment_rate, min_working_age = 18, retirement_age = 65) {
+    if (!this.can_work(min_working_age, retirement_age)) {
+      this.employment = false;
+      return 0;
+    }
     if (Math.random() < unemployment_rate) {
       this.employment = false;
       return 0;

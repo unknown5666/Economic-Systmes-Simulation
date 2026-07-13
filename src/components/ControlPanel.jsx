@@ -33,6 +33,36 @@ const FIELD_DEFS = {
     { key: 'debt_default_loss', label: 'Debt Default Wealth Loss', min: 0, max: 1, step: 0.05, format: pct, desc: 'Share of wealth wiped out when an agent defaults on debt.' },
     { key: 'high_gini_threshold', label: 'High Inequality Threshold (Gini)', min: 0.3, max: 0.9, step: 0.01, format: (v) => v.toFixed(2), desc: 'Gini level above which below-average agents suffer a productivity penalty (social friction).' },
     { key: 'high_gini_productivity_penalty', label: 'High Inequality Productivity Penalty', min: 0, max: 0.1, step: 0.005, format: pct, desc: 'How much productivity below-average agents lose once inequality crosses the threshold.' },
+    { key: 'wealthy_return_bonus', label: 'Wealthy Investment Return Bonus', min: 0, max: 2, step: 0.05, format: pct, desc: 'Extra return on capital as wealth approaches the wealth threshold (better investment access). The engine of "rich get richer".' },
+    { key: 'education_wealth_link', label: 'Education–Wealth Link', min: 0, max: 1, step: 0.05, format: pct, desc: 'How much a child\'s education and skills are bought by family wealth. Near 100% = born poor, stay poor.' },
+    { key: 'policy_capture_strength', label: 'Policy Capture Strength', min: 0, max: 1, step: 0.05, format: pct, desc: 'How much the top 10%\'s wealth share erodes welfare and cuts their own effective taxes (lobbying, campaign money).' },
+    { key: 'poverty_borrowing_share', label: 'Poverty Borrowing Share', min: 0, max: 1, step: 0.05, format: pct, desc: 'Share of an income shortfall the poor must borrow at high interest — feeds the debt trap.' },
+    { key: 'resource_competition_interval', label: 'Resource War Interval', min: 5, max: 50, step: 5, format: (v) => `${v} yrs`, desc: 'How often capitalist nation-states clash over markets and resources.' },
+    { key: 'war_spoils_rate', label: 'War Spoils (Elite Gain)', min: 0, max: 0.3, step: 0.01, format: pct, desc: 'Wealth gain captured by the elite each resource conflict (war contracts, seized assets).' },
+    { key: 'war_cost_rate', label: 'War Cost (Everyone Else)', min: 0, max: 0.3, step: 0.01, format: pct, desc: 'Wealth lost by ordinary people each resource conflict.' },
+    { key: 'war_casualty_rate', label: 'War Casualty Rate (Poor)', min: 0, max: 0.05, step: 0.001, format: pct, desc: 'Chance a poor working-age agent dies in each resource conflict — the poor fight the wars.' },
+    { key: 'pension_contribution_rate', label: 'Pension Contribution Rate', min: 0, max: 0.3, step: 0.01, format: pct, desc: 'Payroll share workers pay into the pension pool.' },
+    { key: 'pension_replacement_rate', label: 'Pension Replacement Rate', min: 0, max: 1, step: 0.05, format: pct, desc: 'Maximum pension as a share of the base wage. Paid pro-rata if the pool runs short (aging population).' },
+  ],
+  democracy: [
+    { key: 'base_wage', label: 'Base Wage', min: 10000, max: 100000, step: 1000, format: money, desc: 'Typical yearly wage for an average-productivity worker before tax.' },
+    { key: 'interest_rate', label: 'Interest Rate on Wealth', min: 0, max: 0.15, step: 0.005, format: pct, desc: 'Annual return on capital for ordinary savers.' },
+    { key: 'wealthy_return_bonus', label: 'Wealthy Investment Return Bonus', min: 0, max: 2, step: 0.05, format: pct, desc: 'Extra return the rich earn — smaller than capitalism thanks to stronger financial regulation.' },
+    { key: 'base_tax_rate', label: 'Base Income Tax Rate', min: 0, max: 0.6, step: 0.01, format: pct, desc: 'Tax rate paid at the bottom of the progressive schedule.' },
+    { key: 'top_tax_rate', label: 'Top Income Tax Rate', min: 0, max: 0.85, step: 0.01, format: pct, desc: 'Tax rate approached by the highest earners. Elections shift this up or down over time.' },
+    { key: 'tax_evasion_rate', label: 'Tax Evasion Rate', min: 0, max: 0.6, step: 0.05, format: pct, desc: 'Share of taxes successfully avoided — lower than capitalism due to enforcement.' },
+    { key: 'baseline_unemployment', label: 'Baseline Unemployment', min: 0, max: 0.3, step: 0.01, format: pct, desc: 'Normal-times chance a worker is out of work each year.' },
+    { key: 'welfare_replacement_rate', label: 'Welfare Replacement Rate', min: 0, max: 1, step: 0.05, format: pct, desc: 'Share of the poverty-line income gap filled by the safety net.' },
+    { key: 'unemployment_insurance_rate', label: 'Unemployment Insurance Rate', min: 0, max: 1, step: 0.05, format: pct, desc: 'Benefits for the unemployed as a share of the base wage.' },
+    { key: 'election_interval', label: 'Election Interval', min: 2, max: 10, step: 1, format: (v) => `${v} yrs`, desc: 'Years between national elections.' },
+    { key: 'democratic_responsiveness', label: 'Democratic Responsiveness', min: 0, max: 1, step: 0.05, format: pct, desc: 'How strongly policy responds when voters face high inequality or low trust.' },
+    { key: 'lobbying_strength', label: 'Lobbying Strength', min: 0, max: 1, step: 0.05, format: pct, desc: 'How hard wealthy interests pull policy back their way after every election.' },
+    { key: 'corruption_rate', label: 'Corruption Rate', min: 0, max: 0.2, step: 0.005, format: pct, desc: 'Share of wealth lost annually to corruption — lower than socialism\'s planning corruption.' },
+    { key: 'public_services_return', label: 'Public Services Return', min: 0, max: 1, step: 0.05, format: pct, desc: 'Share of tax revenue returned to all citizens equally as public services (healthcare, education, transit).' },
+    { key: 'innovation_rate', label: 'Innovation Rate', min: 0, max: 0.1, step: 0.005, format: pct, desc: 'Yearly chance a wealthy-enough agent starts a business.' },
+    { key: 'education_wealth_link', label: 'Education–Wealth Link', min: 0, max: 1, step: 0.05, format: pct, desc: 'How much family wealth buys education despite public schooling. Lower = more equal opportunity.' },
+    { key: 'pension_contribution_rate', label: 'Pension Contribution Rate', min: 0, max: 0.3, step: 0.01, format: pct, desc: 'Payroll share workers pay into the public pension pool.' },
+    { key: 'pension_replacement_rate', label: 'Pension Replacement Rate', min: 0, max: 1, step: 0.05, format: pct, desc: 'Maximum public pension as a share of the base wage.' },
   ],
   islam: [
     { key: 'base_wage', label: 'Base Wage', min: 10000, max: 100000, step: 1000, format: money, desc: 'Typical yearly wage for an average-productivity worker.' },
@@ -51,6 +81,7 @@ const FIELD_DEFS = {
     { key: 'inheritance_charity_share', label: 'Inheritance → Charity Share', min: 0, max: 0.5, step: 0.01, format: pct, desc: 'Fraction of an estate directed to charity (waqf) instead of heirs (Islamic inheritance law caps this near 1/3).' },
     { key: 'non_muslim_population_share', label: 'Non-Muslim Population Share', min: 0, max: 0.5, step: 0.01, format: pct, desc: 'Share of the population that is non-Muslim and pays jizya instead of zakat.' },
     { key: 'jizya_rate', label: 'Jizya Rate (Tax on Non-Muslims)', min: 0, max: 0.1, step: 0.005, format: pct, desc: 'Annual tax on income paid by non-Muslim citizens in lieu of zakat, historically in exchange for exemption from military service.' },
+    { key: 'education_wealth_link', label: 'Education–Wealth Link', min: 0, max: 1, step: 0.05, format: pct, desc: 'How much family wealth buys education. Waqf-funded madrasas historically kept this moderate.' },
   ],
   socialism: [
     { key: 'base_wage', label: 'Base Wage (Pre-Pooling)', min: 10000, max: 100000, step: 1000, format: money, desc: 'Nominal wage before all income is pooled and redistributed equally.' },
@@ -65,6 +96,7 @@ const FIELD_DEFS = {
     { key: 'central_planning_error_loss', label: 'Central Planning Error Loss', min: 0, max: 0.3, step: 0.01, format: pct, desc: 'Wealth lost economy-wide during periodic planning miscalculations.' },
     { key: 'leveling_threshold_multiplier', label: 'Leveling Threshold (x Avg. Wealth)', min: 1, max: 3, step: 0.1, format: (v) => `${v.toFixed(1)}x`, desc: 'Wealth above this multiple of the average is considered "excess" and confiscated.' },
     { key: 'leveling_confiscation_rate', label: 'Leveling Confiscation Rate', min: 0, max: 1, step: 0.05, format: pct, desc: 'Share of "excess" wealth confiscated and redistributed to everyone else.' },
+    { key: 'education_wealth_link', label: 'Education–Wealth Link', min: 0, max: 1, step: 0.05, format: pct, desc: 'How much family wealth buys education. Universal state schooling keeps this near zero.' },
   ],
   political_conflict: [
     { key: 'conflict_probability', label: 'Conflict Probability (per year)', min: 0, max: 0.2, step: 0.01, format: pct, desc: 'Chance, each year, that political conflict/unrest breaks out in a given system.' },
@@ -79,6 +111,8 @@ const FIELD_DEFS = {
     { key: 'num_years', label: 'Years to Simulate', min: 20, max: 2000, step: 10, format: (v) => `${v} yrs`, desc: 'How many years the simulation runs before stopping.' },
     { key: 'poverty_line', label: 'Poverty Line (Income)', min: 5000, max: 50000, step: 1000, format: money, desc: 'Annual income below which an agent is counted as poor.' },
     { key: 'consumption_rate', label: 'Consumption Rate', min: 0.3, max: 1, step: 0.05, format: pct, desc: 'Share of income agents spend (rather than save) each year.' },
+    { key: 'min_working_age', label: 'Minimum Working Age', min: 14, max: 25, step: 1, format: (v) => `${v} yrs`, desc: 'Age at which agents enter the workforce.' },
+    { key: 'retirement_age', label: 'Retirement Age', min: 55, max: 80, step: 1, format: (v) => `${v} yrs`, desc: 'Age at which agents stop working and draw a pension. Hard-capped at 80 — nobody works past that.' },
     { key: 'base_mortality_rate', label: 'Base Mortality Rate', min: 0, max: 0.05, step: 0.002, format: pct, desc: 'Baseline yearly chance of death, rising further with old age.' },
     { key: 'avg_children_per_family', label: 'Average Children per Family', min: 0, max: 5, step: 0.1, format: (v) => v.toFixed(1), desc: 'Expected number of children an adult has over their fertile years (roughly ages 20-40). Drives population growth.' },
     { key: 'marriage_rate', label: 'Marriage Rate (per year)', min: 0, max: 0.4, step: 0.01, format: pct, desc: 'Yearly chance an unmarried eligible adult (age 20-45) gets married.' },
@@ -93,6 +127,7 @@ const FIELD_DEFS = {
 
 const SECTION_META = {
   capitalism: { title: 'Capitalism', color: 'red' },
+  democracy: { title: 'Democracy (Social Democracy)', color: 'amber' },
   islam: { title: 'Islam', color: 'green' },
   socialism: { title: 'Socialism', color: 'blue' },
   political_conflict: { title: 'Political Conflict (all systems)', color: 'orange' },
@@ -101,6 +136,7 @@ const SECTION_META = {
 
 const COLOR_CLASSES = {
   red: { text: 'text-red-400', bg: 'bg-red-950/40', border: 'border-red-800' },
+  amber: { text: 'text-amber-400', bg: 'bg-amber-950/40', border: 'border-amber-800' },
   green: { text: 'text-green-400', bg: 'bg-green-950/40', border: 'border-green-800' },
   blue: { text: 'text-blue-400', bg: 'bg-blue-950/40', border: 'border-blue-800' },
   orange: { text: 'text-orange-400', bg: 'bg-orange-950/40', border: 'border-orange-800' },
@@ -217,6 +253,7 @@ export default function ControlPanel({
         <Section sectionKey="general" parameters={parameters} onParameterChange={onParameterChange} defaultOpen />
         <Section sectionKey="political_conflict" parameters={parameters} onParameterChange={onParameterChange} defaultOpen />
         <Section sectionKey="capitalism" parameters={parameters} onParameterChange={onParameterChange} />
+        <Section sectionKey="democracy" parameters={parameters} onParameterChange={onParameterChange} />
         <Section sectionKey="islam" parameters={parameters} onParameterChange={onParameterChange} />
         <Section sectionKey="socialism" parameters={parameters} onParameterChange={onParameterChange} />
       </div>

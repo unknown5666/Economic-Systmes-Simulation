@@ -3,10 +3,10 @@
 // against `conflict_probability`. When it fires, agents lose wealth/trust
 // and face elevated mortality/unemployment risk for that year.
 
-let lastConflictYear = { capitalism: -Infinity, islam: -Infinity, socialism: -Infinity };
+let lastConflictYear = { capitalism: -Infinity, democracy: -Infinity, islam: -Infinity, socialism: -Infinity };
 
 export function resetPoliticalConflictState() {
-  lastConflictYear = { capitalism: -Infinity, islam: -Infinity, socialism: -Infinity };
+  lastConflictYear = { capitalism: -Infinity, democracy: -Infinity, islam: -Infinity, socialism: -Infinity };
 }
 
 export function rollPoliticalConflict(system_name, year, params) {

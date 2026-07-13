@@ -2,7 +2,7 @@ import React from 'react';
 
 export default function AssumptionsPanel() {
   return (
-    <div className="assumptions-panel bg-slate-800 p-6 rounded-lg mb-8 max-h-96 overflow-y-auto">
+    <div className="assumptions-panel bg-slate-800 p-6 rounded-lg mb-8 max-h-[42rem] overflow-y-auto">
       <h2 className="text-2xl font-bold mb-4">Assumptions & Transparency</h2>
 
       <div className="space-y-6">
@@ -19,7 +19,27 @@ export default function AssumptionsPanel() {
             <li>• Regulatory Capture: every N years, wealthy agents' effective tax rate drops further</li>
             <li>• Wealth Limit: none — wealth can accumulate indefinitely</li>
             <li>• Inheritance: no limits — 100% can pass to heirs</li>
-            <li><strong>Source:</strong> OECD Tax Database, IRS evasion studies, Federal Reserve wealth data (illustrative, not calibrated)</li>
+            <li>• <strong>Wealthy Return Bonus (new):</strong> investment returns scale with wealth — the richest earn up to double the base interest rate (better investment access). This drives "rich get richer".</li>
+            <li>• <strong>Education–Wealth Link (new):</strong> children's education and skills track family wealth; born-poor children start with a lasting disadvantage (low mobility).</li>
+            <li>• <strong>Policy Capture (new):</strong> the larger the top 10%'s wealth share, the more welfare erodes and the lower the effective taxes on the rich drift.</li>
+            <li>• <strong>Poverty Debt Trap (new):</strong> the poor borrow at high interest to cover income shortfalls, feeding defaults that wipe out their remaining wealth.</li>
+            <li>• <strong>Nation-State Resource Competition (new):</strong> every N years capitalist powers clash over resources — elites capture the spoils, ordinary people pay the costs, and some of the working-age poor die.</li>
+            <li>• <strong>Pension (new):</strong> payroll-funded pay-as-you-go pension with a modest replacement rate; pays out pro-rata when underfunded by an aging population. Nobody works past 80.</li>
+            <li><strong>Source:</strong> OECD Tax Database, IRS evasion studies, Federal Reserve wealth data, Chetty et al. mobility studies (illustrative, not calibrated)</li>
+          </ul>
+        </div>
+
+        <div>
+          <h3 className="text-lg font-bold text-amber-400 mb-2">Democracy (Social Democracy)</h3>
+          <ul className="text-sm space-y-2">
+            <li>• Market production like capitalism, but with progressive taxation: rates climb from the base rate toward the top rate as income rises</li>
+            <li>• Welfare: replaces a large share of the poverty-line gap; unemployment insurance pays a share of the base wage</li>
+            <li>• Public pension: payroll-funded, higher replacement than capitalism</li>
+            <li>• Public education: sharply weakens the education–wealth link (opportunity is less inherited)</li>
+            <li>• Elections every N years: high inequality or low trust pushes policy toward redistribution (democratic responsiveness); wealthy lobbying pulls it back each cycle</li>
+            <li>• Corruption: small annual wealth leak — lower than socialism's planning corruption</li>
+            <li>• Crises hit softer: the safety net absorbs part of every crash, and trust falls less because institutions visibly respond</li>
+            <li><strong>Source:</strong> Nordic model literature, OECD social expenditure data, median-voter and lobbying models (illustrative, not calibrated)</li>
           </ul>
         </div>
 

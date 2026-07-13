@@ -21,6 +21,7 @@ function waitWhilePaused() {
 function trackedSnapshot() {
   return {
     capitalism: engine.get_tracked_agents('capitalism'),
+    democracy: engine.get_tracked_agents('democracy'),
     islam: engine.get_tracked_agents('islam'),
     socialism: engine.get_tracked_agents('socialism'),
   };
@@ -35,6 +36,7 @@ async function runLoop(num_years) {
     if (!running) break;
 
     engine.step_year_capitalism(year);
+    engine.step_year_democracy(year);
     engine.step_year_islam(year);
     engine.step_year_socialism(year);
     const snapshot = engine.calculate_metrics(year);

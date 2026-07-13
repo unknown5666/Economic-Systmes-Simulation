@@ -7,17 +7,32 @@ import AssumptionsPanel from './AssumptionsPanel';
 import ReportGenerator from './ReportGenerator';
 import AgentInspector from './AgentInspector';
 import InsightsPanel from './InsightsPanel';
-import { DEFAULT_PARAMETERS } from '../utils/constants';
+import HomePanel from './HomePanel';
+import { DEFAULT_PARAMETERS, SCENARIO_PRESETS, SYSTEMS } from '../utils/constants';
+
+const SYSTEM_KEYS = SYSTEMS.map((s) => s.key);
 
 function cloneDefaultParameters() {
   return JSON.parse(JSON.stringify(DEFAULT_PARAMETERS));
 }
 
-function emptyTrackedHistory() {
-  return { capitalism: {}, islam: {}, socialism: {} };
+function emptyBySystem() {
+  return SYSTEM_KEYS.reduce((acc, key) => ({ ...acc, [key]: {} }), {});
+}
+
+// Presets override only the parameters they name, on top of fresh defaults.
+function buildPresetParameters(presetId) {
+  const preset = SCENARIO_PRESETS.find((p) => p.id === presetId);
+  const params = cloneDefaultParameters();
+  if (!preset) return params;
+  Object.entries(preset.overrides).forEach(([section, values]) => {
+    params[section] = { ...params[section], ...values };
+  });
+  return params;
 }
 
 const TABS = [
+  { id: 'home', label: 'Home' },
   { id: 'live', label: 'Live Dashboard' },
   { id: 'explanation', label: 'Explanation' },
   { id: 'agents', label: 'Agent Stories' },
@@ -30,15 +45,11 @@ export default function Dashboard() {
   const [isRunning, setIsRunning] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [currentYear, setCurrentYear] = useState(0);
-  const [metricsHistory, setMetricsHistory] = useState({
-    capitalism: {},
-    islam: {},
-    socialism: {},
-  });
-  const [trackedHistory, setTrackedHistory] = useState(emptyTrackedHistory);
+  const [metricsHistory, setMetricsHistory] = useState(emptyBySystem);
+  const [trackedHistory, setTrackedHistory] = useState(emptyBySystem);
   const [selectedScenario, setSelectedScenario] = useState('default');
   const [simulationComplete, setSimulationComplete] = useState(false);
-  const [activeTab, setActiveTab] = useState('live');
+  const [activeTab, setActiveTab] = useState('home');
 
   const workerRef = useRef(null);
   const numYears = parameters.general.num_years;
@@ -52,16 +63,19 @@ export default function Dashboard() {
       const { type, year, snapshot, tracked } = e.data;
       if (type === 'progress') {
         setCurrentYear(year);
-        setMetricsHistory((prev) => ({
-          capitalism: { ...prev.capitalism, [year]: snapshot.capitalism },
-          islam: { ...prev.islam, [year]: snapshot.islam },
-          socialism: { ...prev.socialism, [year]: snapshot.socialism },
-        }));
+        setMetricsHistory((prev) => {
+          const next = {};
+          SYSTEM_KEYS.forEach((sys) => {
+            next[sys] = { ...prev[sys], [year]: snapshot[sys] };
+          });
+          return next;
+        });
 
         if (tracked) {
           setTrackedHistory((prev) => {
-            const next = { capitalism: { ...prev.capitalism }, islam: { ...prev.islam }, socialism: { ...prev.socialism } };
-            ['capitalism', 'islam', 'socialism'].forEach((sys) => {
+            const next = {};
+            SYSTEM_KEYS.forEach((sys) => {
+              next[sys] = { ...prev[sys] };
               tracked[sys].forEach((agent) => {
                 const existing = next[sys][agent.id];
                 const wealthHistory = existing ? existing.wealthHistory : [];
@@ -96,8 +110,8 @@ export default function Dashboard() {
     setIsPaused(false);
     setSimulationComplete(false);
     setCurrentYear(0);
-    setMetricsHistory({ capitalism: {}, islam: {}, socialism: {} });
-    setTrackedHistory(emptyTrackedHistory());
+    setMetricsHistory(emptyBySystem());
+    setTrackedHistory(emptyBySystem());
 
     workerRef.current.postMessage({
       type: 'start',
@@ -126,8 +140,8 @@ export default function Dashboard() {
     setIsPaused(false);
     setCurrentYear(0);
     setSimulationComplete(false);
-    setMetricsHistory({ capitalism: {}, islam: {}, socialism: {} });
-    setTrackedHistory(emptyTrackedHistory());
+    setMetricsHistory(emptyBySystem());
+    setTrackedHistory(emptyBySystem());
   }, []);
 
   const handleParameterChange = useCallback((system, param, value) => {
@@ -138,6 +152,11 @@ export default function Dashboard() {
         [param]: value,
       },
     }));
+  }, []);
+
+  const handleScenarioSelect = useCallback((presetId) => {
+    setSelectedScenario(presetId);
+    setParameters(buildPresetParameters(presetId));
   }, []);
 
   useEffect(() => {
@@ -152,8 +171,8 @@ export default function Dashboard() {
       <header className="mb-6">
         <h1 className="text-3xl md:text-4xl font-bold mb-2">Systems Simulation Lab</h1>
         <p className="text-gray-400">
-          Compare Capitalism, Islam, and Socialism over {numYears.toLocaleString()} years with{' '}
-          {parameters.general.num_agents.toLocaleString()} agents. Every parameter below is adjustable — press
+          Compare Capitalism, Democracy, Islam, and Socialism over {numYears.toLocaleString()} years with{' '}
+          {parameters.general.num_agents.toLocaleString()} agents each. Every parameter is adjustable — press
           Start after changing anything.
         </p>
       </header>
@@ -180,6 +199,8 @@ export default function Dashboard() {
         </div>
       </nav>
 
+      {activeTab === 'home' && <HomePanel onNavigate={setActiveTab} />}
+
       {activeTab === 'controls' && (
         <ControlPanel
           parameters={parameters}
@@ -200,19 +221,21 @@ export default function Dashboard() {
         <>
           {!isRunning && currentYear === 0 && (
             <div className="bg-blue-950/40 border border-blue-800 rounded-lg p-4 mb-6 text-sm">
-              Head to the <strong>Controls</strong> tab to adjust parameters, then press{' '}
-              <strong>Start Simulation</strong> there. Results will appear here live.
+              Pick a scenario preset below (optional), head to <strong>Controls</strong> to adjust anything, then
+              press <strong>Start Simulation</strong> there. Results appear here live. New here? Read the{' '}
+              <button onClick={() => setActiveTab('home')} className="text-blue-400 underline">Home</button> page
+              first.
             </div>
           )}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-            <SystemPanel systemName="capitalism" metrics={metricsHistory.capitalism} currentYear={currentYear} />
-            <SystemPanel systemName="islam" metrics={metricsHistory.islam} currentYear={currentYear} />
-            <SystemPanel systemName="socialism" metrics={metricsHistory.socialism} currentYear={currentYear} />
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 mb-8">
+            {SYSTEM_KEYS.map((sys) => (
+              <SystemPanel key={sys} systemName={sys} metrics={metricsHistory[sys]} currentYear={currentYear} />
+            ))}
           </div>
 
           <ComparisonView metricsHistory={metricsHistory} maxYear={currentYear} />
 
-          <ScenarioSelector onScenarioSelect={setSelectedScenario} currentScenario={selectedScenario} />
+          <ScenarioSelector onScenarioSelect={handleScenarioSelect} currentScenario={selectedScenario} />
 
           {simulationComplete && <ReportGenerator metricsHistory={metricsHistory} parameters={parameters} />}
         </>

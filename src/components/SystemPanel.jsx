@@ -3,6 +3,7 @@ import React from 'react';
 export default function SystemPanel({ systemName, metrics, currentYear }) {
   const systemColors = {
     capitalism: { bg: 'bg-red-900', text: 'text-red-300', border: 'border-red-600' },
+    democracy: { bg: 'bg-amber-900', text: 'text-amber-300', border: 'border-amber-600' },
     islam: { bg: 'bg-green-900', text: 'text-green-300', border: 'border-green-600' },
     socialism: { bg: 'bg-blue-900', text: 'text-blue-300', border: 'border-blue-600' },
   };

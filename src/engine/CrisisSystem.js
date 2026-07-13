@@ -15,6 +15,17 @@ export function handleCrisis(system_name, agents, crisis, params, year) {
     });
   }
 
+  if (system_name === 'democracy') {
+    // The safety net blunts the blow: smaller wealth loss and job losses
+    // than raw capitalism, and a milder hit to trust because institutions
+    // visibly respond.
+    agents.forEach((agent) => {
+      agent.wealth *= 1 - crisis.severity * 0.7;
+      if (Math.random() < 0.10) agent.employment = false;
+      agent.trust_in_system -= 10;
+    });
+  }
+
   if (system_name === 'islam') {
     agents.forEach((agent) => {
       agent.wealth *= 1 - crisis.severity * 0.5;
@@ -42,6 +53,9 @@ function applyMortalityCrisis(system_name, agents, crisis) {
     let mortality_chance = base_mortality;
     if (system_name === 'capitalism' && agent.wealth < 20000) {
       mortality_chance *= 1.5;
+    }
+    if (system_name === 'democracy' && agent.wealth < 20000) {
+      mortality_chance *= 1.2;
     }
     if (Math.random() < mortality_chance) {
       agent.alive = false;

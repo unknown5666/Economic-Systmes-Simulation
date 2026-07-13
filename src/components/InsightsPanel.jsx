@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 
-const SYSTEM_LABELS = { capitalism: 'Capitalism', islam: 'Islam', socialism: 'Socialism' };
+const SYSTEM_LABELS = { capitalism: 'Capitalism', democracy: 'Democracy', islam: 'Islam', socialism: 'Socialism' };
 
 function pct(v) {
   return `${(v * 100).toFixed(1)}%`;
@@ -57,10 +57,34 @@ function buildSystemStory(systemKey, metricsHistory, parameters, trackedHistory)
 
   if (systemKey === 'capitalism') {
     lines.push(
-      `Capital compounded at ${pct(params.interest_rate)} a year for the wealthy, while ${pct(
+      `Capital compounded at ${pct(params.interest_rate)} a year — up to ${pct(
+        params.interest_rate * (1 + params.wealthy_return_bonus)
+      )} for the wealthiest, since better investments come with wealth — while ${pct(
         params.tax_evasion_rate
       )} of taxes went uncollected through evasion. By year ${years[years.length - 1]}, the top 10% held ` +
         `${last.top_10_share.toFixed(1)}% of all wealth versus the bottom 50%'s ${last.bottom_50_share.toFixed(1)}%.`
+    );
+    lines.push(
+      `A child's education tracked family wealth at ${pct(params.education_wealth_link)} strength, and policy ` +
+        `capture eroded welfare as the top 10% grew richer — the intergenerational mobility figure of ` +
+        `${last.mobility.toFixed(2)} means being born poor largely decided staying poor. Every ` +
+        `${params.resource_competition_interval} years, nation-states fought over resources: the elite gained ` +
+        `${pct(params.war_spoils_rate)} while everyone else lost ${pct(params.war_cost_rate)}.`
+    );
+  }
+  if (systemKey === 'democracy') {
+    lines.push(
+      `Progressive taxes ran from ${pct(params.base_tax_rate)} at the bottom to ${pct(params.top_tax_rate)} at ` +
+        `the top, funding welfare that replaced ${pct(params.welfare_replacement_rate)} of the poverty gap, ` +
+        `unemployment insurance at ${pct(params.unemployment_insurance_rate)} of the base wage, and a public ` +
+        `pension of ${pct(params.pension_replacement_rate)} of the base wage. By the end, the top 10% held ` +
+        `${last.top_10_share.toFixed(1)}% of wealth versus ${last.bottom_50_share.toFixed(1)}% for the bottom 50%.`
+    );
+    lines.push(
+      `Elections every ${params.election_interval} years pushed policy toward voters when inequality or distrust ` +
+        `climbed (responsiveness ${pct(params.democratic_responsiveness)}), while lobbying (strength ` +
+        `${pct(params.lobbying_strength)}) pulled it back toward the wealthy — the permanent tug-of-war of ` +
+        `democratic policy-making.`
     );
   }
   if (systemKey === 'islam') {
@@ -110,6 +134,7 @@ export default function InsightsPanel({ metricsHistory, parameters, trackedHisto
   const stories = useMemo(
     () => ({
       capitalism: buildSystemStory('capitalism', metricsHistory, parameters, trackedHistory),
+      democracy: buildSystemStory('democracy', metricsHistory, parameters, trackedHistory),
       islam: buildSystemStory('islam', metricsHistory, parameters, trackedHistory),
       socialism: buildSystemStory('socialism', metricsHistory, parameters, trackedHistory),
     }),
@@ -134,7 +159,7 @@ export default function InsightsPanel({ metricsHistory, parameters, trackedHisto
         parameters most plausibly caused it.
       </p>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {Object.entries(stories).map(([key, lines]) =>
           lines ? (
             <div key={key} className="bg-slate-900/60 rounded-lg p-4">

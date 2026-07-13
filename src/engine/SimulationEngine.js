@@ -1,5 +1,5 @@
 import { Agent, resetAgentIdCounter, mortalityProbability } from './Agent.js';
-import { CapitalismRules, IslamRules, SocialismRules } from './SystemRules.js';
+import { CapitalismRules, IslamRules, SocialismRules, DemocracyRules } from './SystemRules.js';
 import { getCrisisForYear, handleCrisis } from './CrisisSystem.js';
 import { MetricsCalculator } from './MetricsCalculator.js';
 import { rollPoliticalConflict, applyPoliticalConflict, resetPoliticalConflictState } from './PoliticalConflict.js';
@@ -73,15 +73,34 @@ function carryingCapacityFactor(population, capacity) {
   return Math.max(0.1, 1 - ratio * ratio);
 }
 
-function demographicPhase(agents, generalParams, inheritanceHandler, year, capacity) {
+// How much being born rich or poor moves a child's starting education and
+// productivity. `link` is the system's education_wealth_link (0 = education
+// fully public and equal, 1 = fully bought by family wealth). The effect is
+// symmetric: rich kids get private schools and tutors, poor kids get
+// underfunded ones. This is what makes "born poor, stay poor" real in
+// high-link systems.
+function applyEducationWealthLink(child, parent, average_wealth, link) {
+  if (!link || average_wealth <= 0) return;
+  const ratio = Math.max(0.01, parent.wealth / average_wealth);
+  const advantage = Math.tanh(Math.log(ratio) / 1.5); // -1 (destitute) .. +1 (very rich)
+  child.education_level = Math.min(100, Math.max(0, child.education_level + link * 25 * advantage));
+  child.productivity = Math.min(100, Math.max(10, child.productivity + link * 8 * advantage));
+}
+
+function demographicPhase(agents, generalParams, inheritanceHandler, year, capacity, education_wealth_link = 0) {
   agents.forEach((a) => a.marriage_step(generalParams, year));
 
   const fertility_rate =
     fertilityRateFromAvgChildren(generalParams.avg_children_per_family) *
     carryingCapacityFactor(agents.length, capacity);
+  const average_wealth = agents.length
+    ? agents.reduce((s, a) => s + Math.max(0, a.wealth), 0) / agents.length
+    : 0;
   const newChildren = [];
   agents.forEach((a) => {
-    newChildren.push(...a.have_children(fertility_rate, year));
+    const kids = a.have_children(fertility_rate, year);
+    kids.forEach((child) => applyEducationWealthLink(child, a, average_wealth, education_wealth_link));
+    newChildren.push(...kids);
   });
 
   const survivors = [];
@@ -119,7 +138,9 @@ export class SimulationEngine {
     this.current_year = 0;
     this.metric_callback = null;
     this.waqf_fund_total = 0;
-    this.metrics_history = { capitalism: {}, islam: {}, socialism: {} };
+    this.metrics_history = { capitalism: {}, democracy: {}, islam: {}, socialism: {} };
+    // Elections adjust this over time (see DemocracyRules.elections).
+    this.democracy_state = { tax_shift: 0, last_election_year: 0 };
     resetPoliticalConflictState();
     this.initialize_agents();
   }
@@ -128,6 +149,7 @@ export class SimulationEngine {
     resetAgentIdCounter();
     const base_mortality_rate = this.parameters.general.base_mortality_rate;
     this.agents_capitalism = createPopulation(this.num_agents, 'capitalism', base_mortality_rate);
+    this.agents_democracy = createPopulation(this.num_agents, 'democracy', base_mortality_rate);
     this.agents_islam = createPopulation(
       this.num_agents,
       'islam',
@@ -138,6 +160,7 @@ export class SimulationEngine {
 
     this.tracked_ids = {
       capitalism: new Set(this.agents_capitalism.slice(0, TRACKED_AGENTS_PER_SYSTEM).map((a) => a.id)),
+      democracy: new Set(this.agents_democracy.slice(0, TRACKED_AGENTS_PER_SYSTEM).map((a) => a.id)),
       islam: new Set(this.agents_islam.slice(0, TRACKED_AGENTS_PER_SYSTEM).map((a) => a.id)),
       socialism: new Set(this.agents_socialism.slice(0, TRACKED_AGENTS_PER_SYSTEM).map((a) => a.id)),
     };
@@ -183,24 +206,75 @@ export class SimulationEngine {
     let agents = this.agents_capitalism;
 
     agents.forEach((a) => a.age_one_year());
-    agents.forEach((a) => CapitalismRules.production_phase(a, params, year));
+    agents.forEach((a) => CapitalismRules.production_phase(a, params, general, year));
+    CapitalismRules.pension_phase(agents, params, general);
     agents.forEach((a) => a.invest_savings(a.income));
     agents.forEach((a) => a.consume(general.consumption_rate));
-    agents.forEach((a) => CapitalismRules.redistribution_phase(a, params, general.poverty_line, year));
+
+    const top10_share = MetricsCalculator.top_10_percent_wealth_share(agents);
+    agents.forEach((a) => CapitalismRules.redistribution_phase(a, params, general.poverty_line, year, top10_share));
     agents.forEach((a) => CapitalismRules.debt_trap(a, params, year));
     agents.forEach((a) => CapitalismRules.innovation(a, params, year));
+    CapitalismRules.nation_state_competition(agents, params, general, year);
 
     const gini = MetricsCalculator.gini_coefficient(agents);
     const average_wealth = agents.reduce((s, a) => s + a.wealth, 0) / agents.length;
     agents.forEach((a) => CapitalismRules.inequality_feedback(a, gini, average_wealth, params));
 
-    agents = demographicPhase(agents, general, simpleInheritance, year, this.carrying_capacity());
+    agents = demographicPhase(
+      agents,
+      general,
+      simpleInheritance,
+      year,
+      this.carrying_capacity(),
+      params.education_wealth_link
+    );
 
     const crisis = getCrisisForYear(year);
     if (crisis) handleCrisis('capitalism', agents, crisis, params, year);
     if (rollPoliticalConflict('capitalism', year, conflict)) applyPoliticalConflict('capitalism', agents, conflict, year);
 
     this.agents_capitalism = agents.filter((a) => a.alive);
+  }
+
+  step_year_democracy(year) {
+    const params = this.parameters.democracy;
+    const general = this.parameters.general;
+    const conflict = this.parameters.political_conflict;
+    let agents = this.agents_democracy;
+
+    agents.forEach((a) => a.age_one_year());
+    agents.forEach((a) => DemocracyRules.production_phase(a, params, general, year));
+    DemocracyRules.pension_phase(agents, params, general);
+    agents.forEach((a) => a.invest_savings(a.income));
+    agents.forEach((a) => a.consume(general.consumption_rate));
+
+    let tax_revenue = 0;
+    agents.forEach((a) => {
+      tax_revenue += DemocracyRules.taxation_phase(a, params, this.democracy_state.tax_shift);
+    });
+    DemocracyRules.public_services(agents, params, tax_revenue);
+    agents.forEach((a) => DemocracyRules.welfare_phase(a, params, general));
+    agents.forEach((a) => DemocracyRules.innovation(a, params, year));
+    DemocracyRules.corruption(agents, params);
+
+    const gini = MetricsCalculator.gini_coefficient(agents);
+    this.democracy_state = DemocracyRules.elections(this.democracy_state, agents, params, gini, year);
+
+    agents = demographicPhase(
+      agents,
+      general,
+      simpleInheritance,
+      year,
+      this.carrying_capacity(),
+      params.education_wealth_link
+    );
+
+    const crisis = getCrisisForYear(year);
+    if (crisis) handleCrisis('democracy', agents, crisis, params, year);
+    if (rollPoliticalConflict('democracy', year, conflict)) applyPoliticalConflict('democracy', agents, conflict, year);
+
+    this.agents_democracy = agents.filter((a) => a.alive);
   }
 
   step_year_islam(year) {
@@ -210,7 +284,7 @@ export class SimulationEngine {
     let agents = this.agents_islam;
 
     agents.forEach((a) => a.age_one_year());
-    agents.forEach((a) => IslamRules.production_phase(a, params, year));
+    agents.forEach((a) => IslamRules.production_phase(a, params, general, year));
     agents.forEach((a) => a.invest_savings(a.income));
     agents.forEach((a) => a.consume(general.consumption_rate));
 
@@ -234,7 +308,14 @@ export class SimulationEngine {
       const result = IslamRules.inheritance_redistribution(agent.wealth, heirs, params);
       this.waqf_fund_total += result.waqf_contribution;
     };
-    agents = demographicPhase(agents, general, islamInheritance, year, this.carrying_capacity());
+    agents = demographicPhase(
+      agents,
+      general,
+      islamInheritance,
+      year,
+      this.carrying_capacity(),
+      params.education_wealth_link
+    );
 
     const crisis = getCrisisForYear(year);
     if (crisis) handleCrisis('islam', agents, crisis, params, year);
@@ -250,7 +331,7 @@ export class SimulationEngine {
     let agents = this.agents_socialism;
 
     agents.forEach((a) => a.age_one_year());
-    const { available_income } = SocialismRules.production_phase(agents, params);
+    const { available_income } = SocialismRules.production_phase(agents, params, general);
     SocialismRules.equal_distribution(agents, available_income);
     agents.forEach((a) => a.consume(general.consumption_rate));
 
@@ -262,7 +343,14 @@ export class SimulationEngine {
 
     agents = SocialismRules.dissent_suppression(agents, params, year, this.num_agents * 0.3);
 
-    agents = demographicPhase(agents, general, simpleInheritance, year, this.carrying_capacity());
+    agents = demographicPhase(
+      agents,
+      general,
+      simpleInheritance,
+      year,
+      this.carrying_capacity(),
+      params.education_wealth_link
+    );
 
     const crisis = getCrisisForYear(year);
     if (crisis) handleCrisis('socialism', agents, crisis, params, year);
@@ -275,10 +363,12 @@ export class SimulationEngine {
     const general = this.parameters.general;
     const snapshot = {
       capitalism: MetricsCalculator.calculate_all(this.agents_capitalism, general, year),
+      democracy: MetricsCalculator.calculate_all(this.agents_democracy, general, year),
       islam: MetricsCalculator.calculate_all(this.agents_islam, general, year),
       socialism: MetricsCalculator.calculate_all(this.agents_socialism, general, year),
     };
     this.metrics_history.capitalism[year] = snapshot.capitalism;
+    this.metrics_history.democracy[year] = snapshot.democracy;
     this.metrics_history.islam[year] = snapshot.islam;
     this.metrics_history.socialism[year] = snapshot.socialism;
     return snapshot;
@@ -290,6 +380,7 @@ export class SimulationEngine {
 
     for (let year = 1; year <= num_years; year++) {
       this.step_year_capitalism(year);
+      this.step_year_democracy(year);
       this.step_year_islam(year);
       this.step_year_socialism(year);
       this.calculate_metrics(year);

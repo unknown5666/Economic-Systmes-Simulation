@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
-const SYSTEM_LABELS = { capitalism: 'Capitalism', islam: 'Islam', socialism: 'Socialism' };
-const SYSTEM_COLORS = { capitalism: '#ef4444', islam: '#22c55e', socialism: '#3b82f6' };
+const SYSTEM_LABELS = { capitalism: 'Capitalism', democracy: 'Democracy', islam: 'Islam', socialism: 'Socialism' };
+const SYSTEM_COLORS = { capitalism: '#ef4444', democracy: '#f59e0b', islam: '#22c55e', socialism: '#3b82f6' };
 
 export default function AgentInspector({ trackedHistory, currentYear }) {
   const [system, setSystem] = useState('capitalism');

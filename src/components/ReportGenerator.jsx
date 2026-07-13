@@ -1,12 +1,25 @@
 import React from 'react';
 import { jsPDF } from 'jspdf';
 import Papa from 'papaparse';
+import { SYSTEMS } from '../utils/constants';
+
+const PANEL_CLASSES = {
+  capitalism: { bg: 'bg-red-900', text: 'text-red-300' },
+  democracy: { bg: 'bg-amber-900', text: 'text-amber-300' },
+  islam: { bg: 'bg-green-900', text: 'text-green-300' },
+  socialism: { bg: 'bg-blue-900', text: 'text-blue-300' },
+};
+
+const PDF_COLORS = {
+  capitalism: [200, 0, 0],
+  democracy: [200, 130, 0],
+  islam: [0, 130, 0],
+  socialism: [0, 0, 200],
+};
 
 export default function ReportGenerator({ metricsHistory, parameters }) {
   const finalYear = Math.max(
-    ...Object.keys(metricsHistory.capitalism).map(Number),
-    ...Object.keys(metricsHistory.islam).map(Number),
-    ...Object.keys(metricsHistory.socialism).map(Number),
+    ...SYSTEMS.flatMap((s) => Object.keys(metricsHistory[s.key] || {}).map(Number)),
     0
   );
 
@@ -14,11 +27,11 @@ export default function ReportGenerator({ metricsHistory, parameters }) {
     const data = [];
     for (let year = 0; year <= finalYear; year++) {
       const row = { year };
-      ['gini', 'poverty_rate', 'life_expectancy', 'gdp_per_capita', 'top_10_share', 'bottom_50_share', 'social_stability'].forEach(
+      ['population', 'gini', 'poverty_rate', 'life_expectancy', 'gdp_per_capita', 'top_10_share', 'bottom_50_share', 'mobility', 'social_stability'].forEach(
         (metric) => {
-          if (metricsHistory.capitalism[year]) row[`capitalism_${metric}`] = metricsHistory.capitalism[year][metric];
-          if (metricsHistory.islam[year]) row[`islam_${metric}`] = metricsHistory.islam[year][metric];
-          if (metricsHistory.socialism[year]) row[`socialism_${metric}`] = metricsHistory.socialism[year][metric];
+          SYSTEMS.forEach((s) => {
+            if (metricsHistory[s.key][year]) row[`${s.key}_${metric}`] = metricsHistory[s.key][year][metric];
+          });
         }
       );
       data.push(row);
@@ -42,67 +55,52 @@ export default function ReportGenerator({ metricsHistory, parameters }) {
     doc.text(`${finalYear}-Year Simulation Results`, 20, 40);
 
     doc.setFontSize(10);
-    let y = 60;
+    let y = 55;
 
-    ['capitalism', 'islam', 'socialism'].forEach((system) => {
-      const metrics = metricsHistory[system][finalYear] || {};
-
-      doc.setTextColor(system === 'capitalism' ? 200 : 0, system === 'islam' ? 130 : 0, system === 'socialism' ? 200 : 0);
-      doc.text(system.toUpperCase(), 20, y);
-      y += 10;
+    SYSTEMS.forEach((s) => {
+      const metrics = metricsHistory[s.key][finalYear] || {};
+      const [r, g, b] = PDF_COLORS[s.key];
+      doc.setTextColor(r, g, b);
+      doc.text(s.label.toUpperCase(), 20, y);
+      y += 8;
 
       doc.setTextColor(0, 0, 0);
+      doc.text(`Population: ${metrics.population ?? 0}`, 25, y);
+      y += 6;
       doc.text(`Gini Coefficient: ${(metrics.gini || 0).toFixed(2)}`, 25, y);
-      y += 7;
+      y += 6;
       doc.text(`Poverty Rate: ${((metrics.poverty_rate || 0) * 100).toFixed(1)}%`, 25, y);
-      y += 7;
+      y += 6;
       doc.text(`Average Age: ${(metrics.life_expectancy || 0).toFixed(1)} years`, 25, y);
-      y += 7;
+      y += 6;
       doc.text(
         `GDP per Capita: $${(metrics.gdp_per_capita || 0).toLocaleString(undefined, { maximumFractionDigits: 0 })}`,
         25,
         y
       );
-      y += 15;
+      y += 12;
     });
 
     doc.save('systems-simulation-report.pdf');
-  };
-
-  const finalGini = {
-    capitalism: metricsHistory.capitalism[finalYear]?.gini || 0,
-    islam: metricsHistory.islam[finalYear]?.gini || 0,
-    socialism: metricsHistory.socialism[finalYear]?.gini || 0,
-  };
-
-  const finalPoverty = {
-    capitalism: (metricsHistory.capitalism[finalYear]?.poverty_rate || 0) * 100,
-    islam: (metricsHistory.islam[finalYear]?.poverty_rate || 0) * 100,
-    socialism: (metricsHistory.socialism[finalYear]?.poverty_rate || 0) * 100,
   };
 
   return (
     <div className="bg-slate-800 p-6 rounded-lg mt-8">
       <h3 className="text-2xl font-bold mb-4">Final Results (Year {finalYear})</h3>
 
-      <div className="grid grid-cols-3 gap-6">
-        <div className="bg-red-900 p-4 rounded">
-          <h4 className="text-red-300 font-bold mb-3">Capitalism</h4>
-          <p>Gini: {finalGini.capitalism.toFixed(2)}</p>
-          <p>Poverty: {finalPoverty.capitalism.toFixed(1)}%</p>
-        </div>
-
-        <div className="bg-green-900 p-4 rounded">
-          <h4 className="text-green-300 font-bold mb-3">Islam</h4>
-          <p>Gini: {finalGini.islam.toFixed(2)}</p>
-          <p>Poverty: {finalPoverty.islam.toFixed(1)}%</p>
-        </div>
-
-        <div className="bg-blue-900 p-4 rounded">
-          <h4 className="text-blue-300 font-bold mb-3">Socialism</h4>
-          <p>Gini: {finalGini.socialism.toFixed(2)}</p>
-          <p>Poverty: {finalPoverty.socialism.toFixed(1)}%</p>
-        </div>
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-6">
+        {SYSTEMS.map((s) => {
+          const m = metricsHistory[s.key][finalYear] || {};
+          const classes = PANEL_CLASSES[s.key];
+          return (
+            <div key={s.key} className={`${classes.bg} p-4 rounded`}>
+              <h4 className={`${classes.text} font-bold mb-3`}>{s.label}</h4>
+              <p>Gini: {(m.gini || 0).toFixed(2)}</p>
+              <p>Poverty: {((m.poverty_rate || 0) * 100).toFixed(1)}%</p>
+              <p>Population: {m.population ?? 0}</p>
+            </div>
+          );
+        })}
       </div>
 
       <div className="mt-6 space-x-4">

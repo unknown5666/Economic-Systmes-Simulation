@@ -27,9 +27,13 @@ export const MetricsCalculator = {
     return sum_diff / (n * total);
   },
 
+  // Adults only: children have no income by design, so counting them would
+  // just re-measure the birth rate.
   poverty_rate: (agents, poverty_line) => {
-    const poor = agents.filter((a) => a.income < poverty_line).length;
-    return poor / agents.length;
+    const adults = agents.filter((a) => a.age >= 18);
+    if (adults.length === 0) return 0;
+    const poor = adults.filter((a) => a.income < poverty_line).length;
+    return poor / adults.length;
   },
 
   life_expectancy: (agents) => {
@@ -40,7 +44,7 @@ export const MetricsCalculator = {
   social_stability: (agents, poverty_line, weights) => {
     if (agents.length === 0) return 0;
     const avg_trust = agents.reduce((sum, a) => sum + Math.max(0, Math.min(100, a.trust_in_system)), 0) / agents.length;
-    const crime_proxy = agents.filter((a) => a.age < 65 && a.income < poverty_line).length / agents.length;
+    const crime_proxy = agents.filter((a) => a.age >= 18 && a.age < 65 && a.income < poverty_line).length / agents.length;
     const family_stability = agents.filter((a) => a.family_size >= 3).length / agents.length;
 
     return (avg_trust / 100) * weights.trust + (1 - crime_proxy) * weights.crime + family_stability * weights.family;
@@ -108,10 +112,13 @@ export const MetricsCalculator = {
     );
   },
 
+  // Working-age only: children and retirees aren't "unemployed", they're
+  // out of the labor force.
   unemployment_rate: (agents) => {
-    if (agents.length === 0) return 0;
-    const unemployed = agents.filter((a) => a.employment === false).length;
-    return unemployed / agents.length;
+    const workforce = agents.filter((a) => a.age >= 18 && a.age <= 64);
+    if (workforce.length === 0) return 0;
+    const unemployed = workforce.filter((a) => a.employment === false).length;
+    return unemployed / workforce.length;
   },
 
   healthcare_access: (agents, poverty_line) => {
