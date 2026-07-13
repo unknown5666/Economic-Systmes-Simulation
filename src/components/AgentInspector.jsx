@@ -94,7 +94,7 @@ export default function AgentInspector({ trackedHistory, currentYear }) {
               {record.events.length === 0 && <li className="text-gray-500">Nothing notable yet — a quiet life so far.</li>}
               {record.events.map((ev, i) => (
                 <li key={i}>
-                  <span className="text-gray-400">Year {ev.year}:</span> {ev.text}
+                  <span className="text-gray-400">Year {ev.year} (age {ev.age}):</span> {ev.text}
                 </li>
               ))}
             </ul>

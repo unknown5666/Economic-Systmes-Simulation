@@ -96,7 +96,10 @@ function buildSystemStory(systemKey, metricsHistory, parameters, trackedHistory)
   const agentsWithEvents = Object.values(tracked).filter((a) => a.events && a.events.length > 0);
   if (agentsWithEvents.length > 0) {
     const example = agentsWithEvents.reduce((a, b) => (b.events.length > a.events.length ? b : a));
-    const highlight = example.events.slice(-3).map((e) => `year ${e.year}: ${e.text.toLowerCase()}`).join('; ');
+    const highlight = example.events
+      .slice(-3)
+      .map((e) => `year ${e.year} at age ${e.age}: ${e.text.toLowerCase()}`)
+      .join('; ');
     lines.push(`For example, Agent #${example.id} experienced: ${highlight}.`);
   }
 

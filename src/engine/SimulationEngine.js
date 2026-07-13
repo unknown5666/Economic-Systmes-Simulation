@@ -1,4 +1,4 @@
-import { Agent, resetAgentIdCounter } from './Agent.js';
+import { Agent, resetAgentIdCounter, clampNormal } from './Agent.js';
 import { CapitalismRules, IslamRules, SocialismRules } from './SystemRules.js';
 import { getCrisisForYear, handleCrisis } from './CrisisSystem.js';
 import { MetricsCalculator } from './MetricsCalculator.js';
@@ -14,7 +14,10 @@ function paretoWealth() {
 function createPopulation(n, system, non_muslim_share = 0) {
   const agents = [];
   for (let i = 0; i < n; i++) {
-    const age = 18 + Math.floor(Math.random() * 52);
+    // A bell curve centered on working-age adults, not a flat 18-69 spread,
+    // so the starting population looks like a real age pyramid rather than
+    // having as many 68-year-olds as 20-year-olds.
+    const age = Math.round(clampNormal(38, 14, 18, 90));
     const is_muslim = Math.random() >= non_muslim_share;
     agents.push(new Agent(age, paretoWealth(), system, { is_muslim }));
   }
@@ -30,7 +33,6 @@ function fertilityRateFromAvgChildren(avg_children_per_family) {
 }
 
 function demographicPhase(agents, generalParams, inheritanceHandler, year) {
-  agents.forEach((a) => a.age_one_year());
   agents.forEach((a) => a.marriage_step(generalParams, year));
 
   const fertility_rate = fertilityRateFromAvgChildren(generalParams.avg_children_per_family);
@@ -123,6 +125,7 @@ export class SimulationEngine {
     const conflict = this.parameters.political_conflict;
     let agents = this.agents_capitalism;
 
+    agents.forEach((a) => a.age_one_year());
     agents.forEach((a) => CapitalismRules.production_phase(a, params, year));
     agents.forEach((a) => a.invest_savings(a.income));
     agents.forEach((a) => a.consume(general.consumption_rate));
@@ -149,6 +152,7 @@ export class SimulationEngine {
     const conflict = this.parameters.political_conflict;
     let agents = this.agents_islam;
 
+    agents.forEach((a) => a.age_one_year());
     agents.forEach((a) => IslamRules.production_phase(a, params, year));
     agents.forEach((a) => a.invest_savings(a.income));
     agents.forEach((a) => a.consume(general.consumption_rate));
@@ -188,6 +192,7 @@ export class SimulationEngine {
     const conflict = this.parameters.political_conflict;
     let agents = this.agents_socialism;
 
+    agents.forEach((a) => a.age_one_year());
     const { available_income } = SocialismRules.production_phase(agents, params);
     SocialismRules.equal_distribution(agents, available_income);
     agents.forEach((a) => a.consume(general.consumption_rate));

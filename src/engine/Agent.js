@@ -1,7 +1,11 @@
-let nextId = 0;
+// Each system (capitalism/islam/socialism) gets its own id sequence starting
+// at 0, so "Agent #3" always means the 4th agent of whichever system you're
+// looking at, instead of a global counter that makes islam's ids start in
+// the thousands once capitalism's population has already been assigned.
+let nextIdBySystem = {};
 
 export function resetAgentIdCounter() {
-  nextId = 0;
+  nextIdBySystem = {};
 }
 
 export class Agent {
@@ -11,7 +15,8 @@ export class Agent {
     system,
     { generation = 0, productivity = null, education_level = null, is_muslim = true } = {}
   ) {
-    this.id = nextId++;
+    if (!(system in nextIdBySystem)) nextIdBySystem[system] = 0;
+    this.id = nextIdBySystem[system]++;
     this.age = age;
     this.wealth = initial_wealth;
     this.income = 0;
@@ -42,7 +47,7 @@ export class Agent {
   }
 
   log(year, text) {
-    this.events.push({ year, text });
+    this.events.push({ year, age: this.age, text });
     if (this.events.length > 60) this.events.shift();
   }
 
@@ -121,8 +126,10 @@ export class Agent {
   }
 
   die(base_mortality_rate) {
-    const age_factor = this.age > 65 ? (this.age - 65) / 35 : 0;
-    const p = base_mortality_rate + age_factor * 0.15;
+    // Mortality risk is flat in working-age adulthood, then accelerates
+    // smoothly (quadratically) past age 50 instead of jumping abruptly at 65.
+    const age_factor = this.age > 50 ? Math.pow((this.age - 50) / 50, 2) * 0.6 : 0;
+    const p = base_mortality_rate + age_factor;
     return Math.random() < Math.min(1, p);
   }
 
