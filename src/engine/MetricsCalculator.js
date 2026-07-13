@@ -46,6 +46,37 @@ export const MetricsCalculator = {
     return (avg_trust / 100) * weights.trust + (1 - crime_proxy) * weights.crime + family_stability * weights.family;
   },
 
+  crime_rate: (agents, poverty_rate, gini, params) => {
+    if (agents.length === 0) return 0;
+    const avg_trust = agents.reduce((sum, a) => sum + Math.max(0, Math.min(100, a.trust_in_system)), 0) / agents.length;
+    const trust_relief = (avg_trust / 100) * params.crime_trust_relief_weight;
+    const rate =
+      params.crime_rate_base +
+      poverty_rate * params.crime_poverty_weight +
+      gini * params.crime_inequality_weight -
+      trust_relief;
+    return Math.max(0, Math.min(1, rate));
+  },
+
+  marriage_rate: (agents) => {
+    if (agents.length === 0) return 0;
+    const eligible = agents.filter((a) => a.age >= 20);
+    if (eligible.length === 0) return 0;
+    return eligible.filter((a) => a.married).length / eligible.length;
+  },
+
+  divorce_rate: (agents) => {
+    if (agents.length === 0) return 0;
+    const everMarried = agents.filter((a) => a.married || a.times_divorced > 0);
+    if (everMarried.length === 0) return 0;
+    return everMarried.filter((a) => a.times_divorced > 0).length / everMarried.length;
+  },
+
+  avg_children_per_agent: (agents) => {
+    if (agents.length === 0) return 0;
+    return agents.reduce((sum, a) => sum + a.children.length, 0) / agents.length;
+  },
+
   gdp_per_capita: (agents) => {
     if (agents.length === 0) return 0;
     const total_wealth = agents.reduce((sum, a) => sum + a.wealth, 0);
@@ -102,11 +133,13 @@ export const MetricsCalculator = {
 
   calculate_all: (agents, generalParams, year) => {
     const poverty_line = generalParams.poverty_line;
+    const gini = MetricsCalculator.gini_coefficient(agents);
+    const poverty_rate = MetricsCalculator.poverty_rate(agents, poverty_line);
     return {
       year,
       population: agents.length,
-      gini: MetricsCalculator.gini_coefficient(agents),
-      poverty_rate: MetricsCalculator.poverty_rate(agents, poverty_line),
+      gini,
+      poverty_rate,
       life_expectancy: MetricsCalculator.life_expectancy(agents),
       social_stability: MetricsCalculator.social_stability(agents, poverty_line, generalParams.social_stability_weights),
       gdp_per_capita: MetricsCalculator.gdp_per_capita(agents),
@@ -116,6 +149,10 @@ export const MetricsCalculator = {
       unemployment_rate: MetricsCalculator.unemployment_rate(agents),
       healthcare_access: MetricsCalculator.healthcare_access(agents, poverty_line),
       education_level: MetricsCalculator.education_level(agents),
+      crime_rate: MetricsCalculator.crime_rate(agents, poverty_rate, gini, generalParams),
+      marriage_rate: MetricsCalculator.marriage_rate(agents),
+      divorce_rate: MetricsCalculator.divorce_rate(agents),
+      avg_children: MetricsCalculator.avg_children_per_agent(agents),
       resource_depletion: MetricsCalculator.resource_depletion(
         agents,
         year,

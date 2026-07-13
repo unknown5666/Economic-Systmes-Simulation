@@ -5,7 +5,12 @@ export function resetAgentIdCounter() {
 }
 
 export class Agent {
-  constructor(age, initial_wealth, system, { generation = 0, productivity = null, education_level = null } = {}) {
+  constructor(
+    age,
+    initial_wealth,
+    system,
+    { generation = 0, productivity = null, education_level = null, is_muslim = true } = {}
+  ) {
     this.id = nextId++;
     this.age = age;
     this.wealth = initial_wealth;
@@ -24,11 +29,21 @@ export class Agent {
     this.waqf_donated = 0;
     this.charity_received = 0;
     this.government_aid_received = 0;
+    this.jizya_paid = 0;
     this.generation = generation;
     this.employment = true;
     this.employment_history = [];
     this.alive = true;
     this.children = [];
+    this.is_muslim = is_muslim;
+    this.married = false;
+    this.times_divorced = 0;
+    this.events = [];
+  }
+
+  log(year, text) {
+    this.events.push({ year, text });
+    if (this.events.length > 60) this.events.shift();
   }
 
   work(baseline_wage, unemployment_rate) {
@@ -72,18 +87,37 @@ export class Agent {
     }
   }
 
-  have_children(fertility_rate) {
+  have_children(fertility_rate, year) {
     const children = [];
     if (this.age >= 20 && this.age <= 40 && Math.random() < fertility_rate) {
       const child = new Agent(0, 0, this.system, {
         generation: this.generation + 1,
         productivity: clampNormal(this.productivity * 0.5 + this.education_level * 0.3, 10, 10, 100),
         education_level: clampNormal(this.education_level, 15, 0, 100),
+        is_muslim: this.is_muslim,
       });
       this.children.push(child);
       children.push(child);
+      if (year !== undefined) this.log(year, `Had a child (agent #${child.id}).`);
     }
     return children;
+  }
+
+  marriage_step(params, year) {
+    if (!this.married) {
+      if (this.age >= 20 && this.age <= 45 && Math.random() < params.marriage_rate) {
+        this.married = true;
+        this.family_size += 1;
+        this.trust_in_system += 3;
+        this.log(year, 'Got married.');
+      }
+    } else if (Math.random() > params.marriage_success_rate) {
+      this.married = false;
+      this.times_divorced += 1;
+      this.family_size = Math.max(1, this.family_size - 1);
+      this.trust_in_system -= params.divorce_trust_penalty;
+      this.log(year, 'Went through a divorce.');
+    }
   }
 
   die(base_mortality_rate) {

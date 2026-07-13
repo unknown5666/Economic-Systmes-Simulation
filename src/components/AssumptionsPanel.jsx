@@ -35,7 +35,8 @@ export default function AssumptionsPanel() {
             <li>• Family Wealth Pooling: a share of agents pool resources across generations</li>
             <li>• Riba Prohibition: no interest-bearing loans; profit-sharing returns ~3% instead of 5%</li>
             <li>• Inheritance Law: estate divided among heirs; up to 1/3 to charity (waqf)</li>
-            <li><strong>Source:</strong> Quranic verses 2:275-279, Hadith collections, Islamic jurisprudence (Fiqh)</li>
+            <li>• Jizya: a tax on the non-Muslim share of the population (default 10%), paid instead of zakat, historically levied in exchange for exemption from military conscription and protection of religious practice</li>
+            <li><strong>Source:</strong> Quranic verses 2:275-279, 9:29, Hadith collections, Islamic jurisprudence (Fiqh)</li>
           </ul>
         </div>
 
@@ -63,6 +64,7 @@ export default function AssumptionsPanel() {
             <li>• Climate Disaster (Year 100): 30% severity resource shock</li>
             <li>• War / Social Conflict (Year 120): 15% wealth destruction</li>
             <li>• Technological Displacement (Year 150): 40% severity labor-market shock</li>
+            <li>• <strong>Political Conflict (new, fully adjustable in Controls):</strong> unlike the fixed-schedule crises above, this fires probabilistically every year (default 3% chance per system, at least 5 years apart). Each occurrence destroys wealth, drops trust in the system, and raises unemployment and mortality risk for that year — model it as civil unrest, coups, or violent political transitions.</li>
           </ul>
         </div>
 
@@ -75,6 +77,9 @@ export default function AssumptionsPanel() {
             <li>• <strong>Social Stability:</strong> composite of trust, a poverty-based proxy for unrest, and family stability</li>
             <li>• <strong>Intergenerational Mobility:</strong> correlation between inherited and current wealth (higher = less mobility)</li>
             <li>• <strong>GDP per Capita:</strong> total wealth / population</li>
+            <li>• <strong>Crime Rate (new):</strong> not simulated as individual crimes — it's a formula: a base rate, plus poverty's contribution, plus inequality's contribution, minus a relief term from average social trust. All four weights are adjustable in Controls → Population & Society.</li>
+            <li>• <strong>Marriage / Divorce Rate (new):</strong> each eligible unmarried adult (age 20-45) has a yearly chance to marry (Marriage Rate). Each married agent has a yearly chance to stay married (Average Marriage Success Rate) — failing that check ends the marriage and costs trust.</li>
+            <li>• <strong>Average Children per Family (new):</strong> an intuitive stand-in for the old "fertility rate" — it's the expected number of children an adult has across their fertile years (~20-40), converted internally into an annual per-year probability.</li>
           </ul>
         </div>
 
@@ -87,7 +92,10 @@ export default function AssumptionsPanel() {
             <li>• Socialism's rules stack five independent penalty mechanisms with no offsetting positive one — set any of them to 0 in the Control Panel to isolate the effect of pure equal distribution.</li>
             <li>• The "social stability" crime proxy treats poverty as a direct stand-in for crime; this is a modeling simplification, not an empirical claim, and its coefficients are adjustable.</li>
             <li>• Wealth initialization uses a Pareto distribution as an approximation of real-world inequality, not a precisely calibrated one.</li>
-            <li>• Adjust parameters to test different scenarios (e.g., "What if zakat was 70% enforced?")</li>
+            <li>• The Crime Rate metric is a simplified linear formula (base + poverty + inequality − trust relief), not a criminological model — treat it as directional, not predictive.</li>
+            <li>• Jizya, as modeled, is a flat income tax on the non-Muslim share of the population; it does not model the historical exemptions, regional variation, or abolition of jizya in later Islamic states.</li>
+            <li>• Political Conflict is independent of, and can stack with, the fixed-schedule crises — a system can experience both in the same year.</li>
+            <li>• Adjust parameters to test different scenarios (e.g., "What if zakat was 70% enforced?" or "What if political conflict was twice as likely?")</li>
           </ul>
         </div>
       </div>

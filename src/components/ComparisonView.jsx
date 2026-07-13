@@ -132,6 +132,38 @@ export default function ComparisonView({ metricsHistory, maxYear }) {
           </LineChart>
         </ResponsiveContainer>
       </div>
+
+      <div>
+        <h3 className="text-xl font-bold mb-4">Crime Rate (%)</h3>
+        <ResponsiveContainer width="100%" height={350}>
+          <AreaChart data={prepareChartData('crime_rate')}>
+            <CartesianGrid strokeDasharray="3 3" />
+            <XAxis dataKey="year" />
+            <YAxis />
+            <Tooltip formatter={(value) => `${(value * 100).toFixed(1)}%`} />
+            <Legend />
+            <Area type="monotone" dataKey="capitalism" fill="#ef4444" stroke="#ef4444" fillOpacity={0.3} />
+            <Area type="monotone" dataKey="islam" fill="#22c55e" stroke="#22c55e" fillOpacity={0.3} />
+            <Area type="monotone" dataKey="socialism" fill="#3b82f6" stroke="#3b82f6" fillOpacity={0.3} />
+          </AreaChart>
+        </ResponsiveContainer>
+      </div>
+
+      <div>
+        <h3 className="text-xl font-bold mb-4">Marriage vs. Divorce Rate (%)</h3>
+        <ResponsiveContainer width="100%" height={350}>
+          <LineChart data={prepareChartData('marriage_rate')}>
+            <CartesianGrid strokeDasharray="3 3" />
+            <XAxis dataKey="year" />
+            <YAxis />
+            <Tooltip formatter={(value) => `${(value * 100).toFixed(1)}%`} />
+            <Legend />
+            <Line type="monotone" dataKey="capitalism" stroke="#ef4444" dot={false} name="Marriage (Capitalism)" />
+            <Line type="monotone" dataKey="islam" stroke="#22c55e" dot={false} name="Marriage (Islam)" />
+            <Line type="monotone" dataKey="socialism" stroke="#3b82f6" dot={false} name="Marriage (Socialism)" />
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
     </div>
   );
 }

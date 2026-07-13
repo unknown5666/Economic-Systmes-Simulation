@@ -6,7 +6,10 @@ export const CapitalismRules = {
   production_phase: (agent, params, year) => {
     const unemployment_rate =
       params.baseline_unemployment + (year % 20 === 0 ? params.crisis_unemployment_bonus : 0);
+    const was_employed = agent.employment;
     const wage = agent.work(params.base_wage, unemployment_rate);
+    if (was_employed && !agent.employment) agent.log(year, 'Lost their job.');
+    if (!was_employed && agent.employment) agent.log(year, 'Found a new job.');
     const capital_income = agent.earn_capital_returns(params.interest_rate);
     agent.income = wage + capital_income;
     return { labor_income: wage, capital_income, total_income: agent.income };
@@ -40,22 +43,25 @@ export const CapitalismRules = {
     }
   },
 
-  debt_trap: (agent, params) => {
+  debt_trap: (agent, params, year) => {
     if (agent.debt_level > 0) {
       agent.debt_level *= 1 + params.debt_interest_rate;
       if (agent.debt_level > agent.wealth * params.debt_default_threshold) {
         agent.wealth *= 1 - params.debt_default_loss;
         agent.debt_level = 0;
         agent.trust_in_system -= 20;
+        agent.log(year, 'Defaulted on debt.');
       }
     }
   },
 
-  innovation: (agent, params) => {
+  innovation: (agent, params, year) => {
     if (Math.random() < params.innovation_rate && agent.wealth > params.min_venture_capital) {
+      const wasFirstTime = !agent.has_enterprise;
       agent.has_enterprise = true;
       agent.enterprise_capital += params.min_venture_capital * 0.08;
       agent.wealth += agent.enterprise_capital * 0.1;
+      if (wasFirstTime) agent.log(year, 'Started a business.');
     }
   },
 };
@@ -69,6 +75,7 @@ export const IslamRules = {
   },
 
   zakat_phase: (agent, params) => {
+    if (agent.is_muslim === false) return 0;
     if (agent.wealth > params.nisab_threshold) {
       const zakat_due = (agent.wealth - params.nisab_threshold) * params.zakat_rate;
       const zakat_paid = zakat_due * params.zakat_enforcement_rate;
@@ -76,6 +83,15 @@ export const IslamRules = {
       return zakat_paid;
     }
     return 0;
+  },
+
+  jizya_phase: (agent, params, poverty_line) => {
+    if (agent.is_muslim !== false) return 0;
+    if (params.jizya_exemption_below_poverty && agent.income < poverty_line) return 0;
+    const jizya_paid = Math.max(0, agent.income) * params.jizya_rate;
+    agent.wealth -= jizya_paid;
+    agent.jizya_paid += jizya_paid;
+    return jizya_paid;
   },
 
   guaranteed_livelihood: (agent, params, zakat_pool_remaining) => {
@@ -199,7 +215,7 @@ export const SocialismRules = {
     }
   },
 
-  leveling_resentment: (agents, params) => {
+  leveling_resentment: (agents, params, year) => {
     const average_wealth = agents.reduce((sum, a) => sum + a.wealth, 0) / agents.length;
     const threshold = average_wealth * params.leveling_threshold_multiplier;
     const excessByAgent = new Map();
@@ -212,6 +228,7 @@ export const SocialismRules = {
         agent.wealth -= excess * params.leveling_confiscation_rate;
         agent.trust_in_system -= 20;
         redistributionPool += excess * params.leveling_confiscation_rate;
+        if (year !== undefined) agent.log(year, "Had 'excess' wealth leveled down.");
       }
     });
 

@@ -18,9 +18,17 @@ function waitWhilePaused() {
   });
 }
 
+function trackedSnapshot() {
+  return {
+    capitalism: engine.get_tracked_agents('capitalism'),
+    islam: engine.get_tracked_agents('islam'),
+    socialism: engine.get_tracked_agents('socialism'),
+  };
+}
+
 async function runLoop(num_years) {
   const initialSnapshot = engine.calculate_metrics(0);
-  postMessage({ type: 'progress', year: 0, snapshot: initialSnapshot });
+  postMessage({ type: 'progress', year: 0, snapshot: initialSnapshot, tracked: trackedSnapshot() });
 
   for (let year = 1; year <= num_years && running; year++) {
     if (paused) await waitWhilePaused();
@@ -31,7 +39,7 @@ async function runLoop(num_years) {
     engine.step_year_socialism(year);
     const snapshot = engine.calculate_metrics(year);
 
-    postMessage({ type: 'progress', year, snapshot });
+    postMessage({ type: 'progress', year, snapshot, tracked: trackedSnapshot() });
     await new Promise((resolve) => setTimeout(resolve, 0));
   }
 

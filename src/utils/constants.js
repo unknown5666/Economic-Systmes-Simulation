@@ -36,6 +36,9 @@ export const DEFAULT_PARAMETERS = {
     riba_evasion_rate: 0.20,
     riba_evasion_bonus_rate: 0.04,
     inheritance_charity_share: 0.33,
+    non_muslim_population_share: 0.10,
+    jizya_rate: 0.025,
+    jizya_exemption_below_poverty: true,
   },
 
   socialism: {
@@ -54,18 +57,33 @@ export const DEFAULT_PARAMETERS = {
     leveling_confiscation_rate: 0.5,
   },
 
+  political_conflict: {
+    conflict_probability: 0.03,
+    conflict_severity: 0.15,
+    conflict_trust_loss: 15,
+    conflict_mortality_bonus: 0.03,
+    conflict_unemployment_bonus: 0.08,
+    conflict_min_gap_years: 5,
+  },
+
   general: {
     num_agents: 1000,
     num_years: 1000,
     initial_gini: 0.65,
     poverty_line: 20000,
-    crime_rate_coefficient: 0.08,
+    crime_rate_base: 0.03,
+    crime_poverty_weight: 0.25,
+    crime_inequality_weight: 0.15,
+    crime_trust_relief_weight: 0.10,
     resource_depletion_divisor: 1000,
     baseline_resources: 100,
     social_stability_weights: { trust: 0.4, crime: 0.4, family: 0.2 },
     consumption_rate: 0.75,
-    fertility_rate: 0.06,
+    avg_children_per_family: 1.2,
     base_mortality_rate: 0.01,
+    marriage_rate: 0.12,
+    marriage_success_rate: 0.85,
+    divorce_trust_penalty: 8,
   },
 };
 

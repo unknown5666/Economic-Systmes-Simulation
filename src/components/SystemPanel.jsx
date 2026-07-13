@@ -53,6 +53,22 @@ export default function SystemPanel({ systemName, metrics, currentYear }) {
           <span>Intergenerational Mobility:</span>
           <span className="font-bold">{(currentMetrics.mobility || 0).toFixed(2)}</span>
         </div>
+        <div className="flex justify-between">
+          <span>Crime Rate:</span>
+          <span className="font-bold">{((currentMetrics.crime_rate || 0) * 100).toFixed(1)}%</span>
+        </div>
+        <div className="flex justify-between">
+          <span>Marriage Rate:</span>
+          <span className="font-bold">{((currentMetrics.marriage_rate || 0) * 100).toFixed(1)}%</span>
+        </div>
+        <div className="flex justify-between">
+          <span>Divorce Rate:</span>
+          <span className="font-bold">{((currentMetrics.divorce_rate || 0) * 100).toFixed(1)}%</span>
+        </div>
+        <div className="flex justify-between">
+          <span>Avg Children/Agent:</span>
+          <span className="font-bold">{(currentMetrics.avg_children || 0).toFixed(2)}</span>
+        </div>
       </div>
 
       <div className="mt-4 text-xs text-gray-400">

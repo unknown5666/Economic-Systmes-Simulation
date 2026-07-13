@@ -6,7 +6,7 @@ export function getCrisisForYear(year) {
   return CRISES.find((c) => c.year === year) || null;
 }
 
-export function handleCrisis(system_name, agents, crisis, params) {
+export function handleCrisis(system_name, agents, crisis, params, year) {
   if (system_name === 'capitalism') {
     agents.forEach((agent) => {
       agent.wealth *= 1 - crisis.severity;
@@ -29,6 +29,8 @@ export function handleCrisis(system_name, agents, crisis, params) {
       agent.trust_in_system -= 25;
     });
   }
+
+  agents.forEach((agent) => agent.log(year, `Lived through a ${crisis.type.replace('_', ' ')}.`));
 
   applyMortalityCrisis(system_name, agents, crisis);
 }

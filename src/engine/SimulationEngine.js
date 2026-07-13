@@ -2,6 +2,7 @@ import { Agent, resetAgentIdCounter } from './Agent.js';
 import { CapitalismRules, IslamRules, SocialismRules } from './SystemRules.js';
 import { getCrisisForYear, handleCrisis } from './CrisisSystem.js';
 import { MetricsCalculator } from './MetricsCalculator.js';
+import { rollPoliticalConflict, applyPoliticalConflict, resetPoliticalConflictState } from './PoliticalConflict.js';
 
 function paretoWealth() {
   const xm = 5000;
@@ -10,21 +11,32 @@ function paretoWealth() {
   return Math.min(xm / Math.pow(u, 1 / alpha), 50_000_000);
 }
 
-function createPopulation(n, system) {
+function createPopulation(n, system, non_muslim_share = 0) {
   const agents = [];
   for (let i = 0; i < n; i++) {
     const age = 18 + Math.floor(Math.random() * 52);
-    agents.push(new Agent(age, paretoWealth(), system));
+    const is_muslim = Math.random() >= non_muslim_share;
+    agents.push(new Agent(age, paretoWealth(), system, { is_muslim }));
   }
   return agents;
 }
 
-function demographicPhase(agents, generalParams, inheritanceHandler) {
-  agents.forEach((a) => a.age_one_year());
+// avg_children_per_family is an intuitive input (expected children per adult
+// over their fertile years, roughly ages 20-40). have_children() rolls once
+// per fertile year per agent, so the annual probability is the average
+// divided by the ~20-year fertile window.
+function fertilityRateFromAvgChildren(avg_children_per_family) {
+  return Math.max(0, avg_children_per_family) / 20;
+}
 
+function demographicPhase(agents, generalParams, inheritanceHandler, year) {
+  agents.forEach((a) => a.age_one_year());
+  agents.forEach((a) => a.marriage_step(generalParams, year));
+
+  const fertility_rate = fertilityRateFromAvgChildren(generalParams.avg_children_per_family);
   const newChildren = [];
   agents.forEach((a) => {
-    newChildren.push(...a.have_children(generalParams.fertility_rate));
+    newChildren.push(...a.have_children(fertility_rate, year));
   });
 
   const survivors = [];
@@ -49,6 +61,8 @@ function simpleInheritance(agent, heirs) {
   });
 }
 
+const TRACKED_AGENTS_PER_SYSTEM = 25;
+
 export class SimulationEngine {
   constructor(parameters, num_agents = 1000) {
     this.parameters = parameters;
@@ -57,40 +71,74 @@ export class SimulationEngine {
     this.metric_callback = null;
     this.waqf_fund_total = 0;
     this.metrics_history = { capitalism: {}, islam: {}, socialism: {} };
+    resetPoliticalConflictState();
     this.initialize_agents();
   }
 
   initialize_agents() {
     resetAgentIdCounter();
     this.agents_capitalism = createPopulation(this.num_agents, 'capitalism');
-    this.agents_islam = createPopulation(this.num_agents, 'islam');
+    this.agents_islam = createPopulation(this.num_agents, 'islam', this.parameters.islam.non_muslim_population_share);
     this.agents_socialism = createPopulation(this.num_agents, 'socialism');
+
+    this.tracked_ids = {
+      capitalism: new Set(this.agents_capitalism.slice(0, TRACKED_AGENTS_PER_SYSTEM).map((a) => a.id)),
+      islam: new Set(this.agents_islam.slice(0, TRACKED_AGENTS_PER_SYSTEM).map((a) => a.id)),
+      socialism: new Set(this.agents_socialism.slice(0, TRACKED_AGENTS_PER_SYSTEM).map((a) => a.id)),
+    };
   }
 
   register_metric_callback(fn) {
     this.metric_callback = fn;
   }
 
+  get_tracked_agents(system_name) {
+    const agents = this[`agents_${system_name}`] || [];
+    const ids = this.tracked_ids[system_name];
+    return agents
+      .filter((a) => ids.has(a.id))
+      .map((a) => ({
+        id: a.id,
+        age: a.age,
+        wealth: Math.round(a.wealth),
+        income: Math.round(a.income),
+        productivity: Math.round(a.productivity),
+        education_level: Math.round(a.education_level),
+        generation: a.generation,
+        is_muslim: a.is_muslim,
+        married: a.married,
+        times_divorced: a.times_divorced,
+        children_count: a.children.length,
+        employment: a.employment,
+        has_enterprise: a.has_enterprise,
+        trust_in_system: Math.round(a.trust_in_system),
+        alive: a.alive,
+        events: a.events.slice(-8),
+      }));
+  }
+
   step_year_capitalism(year) {
     const params = this.parameters.capitalism;
     const general = this.parameters.general;
+    const conflict = this.parameters.political_conflict;
     let agents = this.agents_capitalism;
 
     agents.forEach((a) => CapitalismRules.production_phase(a, params, year));
     agents.forEach((a) => a.invest_savings(a.income));
     agents.forEach((a) => a.consume(general.consumption_rate));
     agents.forEach((a) => CapitalismRules.redistribution_phase(a, params, general.poverty_line, year));
-    agents.forEach((a) => CapitalismRules.debt_trap(a, params));
-    agents.forEach((a) => CapitalismRules.innovation(a, params));
+    agents.forEach((a) => CapitalismRules.debt_trap(a, params, year));
+    agents.forEach((a) => CapitalismRules.innovation(a, params, year));
 
     const gini = MetricsCalculator.gini_coefficient(agents);
     const average_wealth = agents.reduce((s, a) => s + a.wealth, 0) / agents.length;
     agents.forEach((a) => CapitalismRules.inequality_feedback(a, gini, average_wealth, params));
 
-    agents = demographicPhase(agents, general, simpleInheritance);
+    agents = demographicPhase(agents, general, simpleInheritance, year);
 
     const crisis = getCrisisForYear(year);
-    if (crisis) handleCrisis('capitalism', agents, crisis, params);
+    if (crisis) handleCrisis('capitalism', agents, crisis, params, year);
+    if (rollPoliticalConflict('capitalism', year, conflict)) applyPoliticalConflict('capitalism', agents, conflict, year);
 
     this.agents_capitalism = agents.filter((a) => a.alive);
   }
@@ -98,6 +146,7 @@ export class SimulationEngine {
   step_year_islam(year) {
     const params = this.parameters.islam;
     const general = this.parameters.general;
+    const conflict = this.parameters.political_conflict;
     let agents = this.agents_islam;
 
     agents.forEach((a) => IslamRules.production_phase(a, params, year));
@@ -107,6 +156,7 @@ export class SimulationEngine {
     let zakat_pool = 0;
     agents.forEach((a) => {
       zakat_pool += IslamRules.zakat_phase(a, params);
+      zakat_pool += IslamRules.jizya_phase(a, params, general.poverty_line);
     });
     agents.forEach((a) => {
       const supplement = IslamRules.guaranteed_livelihood(a, params, zakat_pool);
@@ -123,10 +173,11 @@ export class SimulationEngine {
       const result = IslamRules.inheritance_redistribution(agent.wealth, heirs, params);
       this.waqf_fund_total += result.waqf_contribution;
     };
-    agents = demographicPhase(agents, general, islamInheritance);
+    agents = demographicPhase(agents, general, islamInheritance, year);
 
     const crisis = getCrisisForYear(year);
-    if (crisis) handleCrisis('islam', agents, crisis, params);
+    if (crisis) handleCrisis('islam', agents, crisis, params, year);
+    if (rollPoliticalConflict('islam', year, conflict)) applyPoliticalConflict('islam', agents, conflict, year);
 
     this.agents_islam = agents.filter((a) => a.alive);
   }
@@ -134,6 +185,7 @@ export class SimulationEngine {
   step_year_socialism(year) {
     const params = this.parameters.socialism;
     const general = this.parameters.general;
+    const conflict = this.parameters.political_conflict;
     let agents = this.agents_socialism;
 
     const { available_income } = SocialismRules.production_phase(agents, params);
@@ -144,14 +196,15 @@ export class SimulationEngine {
     SocialismRules.innovation_rate(agents, params);
     SocialismRules.corruption(agents, params);
     SocialismRules.central_planning_error(agents, params, year);
-    SocialismRules.leveling_resentment(agents, params);
+    SocialismRules.leveling_resentment(agents, params, year);
 
     agents = SocialismRules.dissent_suppression(agents, params, year);
 
-    agents = demographicPhase(agents, general, simpleInheritance);
+    agents = demographicPhase(agents, general, simpleInheritance, year);
 
     const crisis = getCrisisForYear(year);
-    if (crisis) handleCrisis('socialism', agents, crisis, params);
+    if (crisis) handleCrisis('socialism', agents, crisis, params, year);
+    if (rollPoliticalConflict('socialism', year, conflict)) applyPoliticalConflict('socialism', agents, conflict, year);
 
     this.agents_socialism = agents.filter((a) => a.alive);
   }
