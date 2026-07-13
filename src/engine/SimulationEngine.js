@@ -1,4 +1,4 @@
-import { Agent, resetAgentIdCounter, clampNormal } from './Agent.js';
+import { Agent, resetAgentIdCounter, mortalityProbability } from './Agent.js';
 import { CapitalismRules, IslamRules, SocialismRules } from './SystemRules.js';
 import { getCrisisForYear, handleCrisis } from './CrisisSystem.js';
 import { MetricsCalculator } from './MetricsCalculator.js';
@@ -11,13 +11,40 @@ function paretoWealth() {
   return Math.min(xm / Math.pow(u, 1 / alpha), 50_000_000);
 }
 
-function createPopulation(n, system, non_muslim_share = 0) {
+const PYRAMID_MAX_AGE = 95;
+
+// A stable population's age pyramid has a share of each age proportional to
+// that age's survival probability: many young people tapering off with age,
+// rather than an artificial single-cohort bulge. Building the starting
+// population this way (matching the same mortality law used every year of
+// the simulation) means the population starts near its own equilibrium shape
+// instead of producing a violent multi-decade boom/bust "echo" as one bulge
+// cohort ages through the fertile window in lockstep.
+function buildAgePyramidWeights(base_mortality_rate) {
+  const weights = [];
+  let survival = 1;
+  for (let age = 0; age <= PYRAMID_MAX_AGE; age++) {
+    weights.push(survival);
+    survival *= 1 - mortalityProbability(age, base_mortality_rate);
+  }
+  return weights;
+}
+
+function sampleAgeFromWeights(weights, cumulative) {
+  let r = Math.random() * cumulative;
+  for (let age = 0; age < weights.length; age++) {
+    r -= weights[age];
+    if (r <= 0) return age;
+  }
+  return weights.length - 1;
+}
+
+function createPopulation(n, system, base_mortality_rate, non_muslim_share = 0) {
+  const weights = buildAgePyramidWeights(base_mortality_rate);
+  const cumulative = weights.reduce((s, w) => s + w, 0);
   const agents = [];
   for (let i = 0; i < n; i++) {
-    // A bell curve centered on working-age adults, not a flat 18-69 spread,
-    // so the starting population looks like a real age pyramid rather than
-    // having as many 68-year-olds as 20-year-olds.
-    const age = Math.round(clampNormal(38, 14, 18, 90));
+    const age = sampleAgeFromWeights(weights, cumulative);
     const is_muslim = Math.random() >= non_muslim_share;
     agents.push(new Agent(age, paretoWealth(), system, { is_muslim }));
   }
@@ -32,10 +59,26 @@ function fertilityRateFromAvgChildren(avg_children_per_family) {
   return Math.max(0, avg_children_per_family) / 20;
 }
 
-function demographicPhase(agents, generalParams, inheritanceHandler, year) {
+// Real populations don't grow exponentially forever — land, food, and
+// infrastructure impose a soft ceiling. Modeled as logistic growth: fertility
+// tapers off as population approaches `capacity` and falls further if it
+// overshoots, but never hits zero outright, so population settles near
+// capacity instead of oscillating or exploding without bound.
+function carryingCapacityFactor(population, capacity) {
+  if (!capacity || capacity <= 0) return 1;
+  const ratio = population / capacity;
+  // Quadratic falloff: negligible drag well below capacity, sharpening as
+  // population approaches it, so growth is barely affected early on and only
+  // meaningfully throttled once the population is actually crowding capacity.
+  return Math.max(0.1, 1 - ratio * ratio);
+}
+
+function demographicPhase(agents, generalParams, inheritanceHandler, year, capacity) {
   agents.forEach((a) => a.marriage_step(generalParams, year));
 
-  const fertility_rate = fertilityRateFromAvgChildren(generalParams.avg_children_per_family);
+  const fertility_rate =
+    fertilityRateFromAvgChildren(generalParams.avg_children_per_family) *
+    carryingCapacityFactor(agents.length, capacity);
   const newChildren = [];
   agents.forEach((a) => {
     newChildren.push(...a.have_children(fertility_rate, year));
@@ -65,6 +108,10 @@ function simpleInheritance(agent, heirs) {
 
 const TRACKED_AGENTS_PER_SYSTEM = 25;
 
+// How many multiples of the starting population a system can grow to before
+// carrying-capacity pressure meaningfully throttles fertility.
+const CARRYING_CAPACITY_MULTIPLIER = 5;
+
 export class SimulationEngine {
   constructor(parameters, num_agents = 1000) {
     this.parameters = parameters;
@@ -79,9 +126,15 @@ export class SimulationEngine {
 
   initialize_agents() {
     resetAgentIdCounter();
-    this.agents_capitalism = createPopulation(this.num_agents, 'capitalism');
-    this.agents_islam = createPopulation(this.num_agents, 'islam', this.parameters.islam.non_muslim_population_share);
-    this.agents_socialism = createPopulation(this.num_agents, 'socialism');
+    const base_mortality_rate = this.parameters.general.base_mortality_rate;
+    this.agents_capitalism = createPopulation(this.num_agents, 'capitalism', base_mortality_rate);
+    this.agents_islam = createPopulation(
+      this.num_agents,
+      'islam',
+      base_mortality_rate,
+      this.parameters.islam.non_muslim_population_share
+    );
+    this.agents_socialism = createPopulation(this.num_agents, 'socialism', base_mortality_rate);
 
     this.tracked_ids = {
       capitalism: new Set(this.agents_capitalism.slice(0, TRACKED_AGENTS_PER_SYSTEM).map((a) => a.id)),
@@ -92,6 +145,10 @@ export class SimulationEngine {
 
   register_metric_callback(fn) {
     this.metric_callback = fn;
+  }
+
+  carrying_capacity() {
+    return this.num_agents * CARRYING_CAPACITY_MULTIPLIER;
   }
 
   get_tracked_agents(system_name) {
@@ -137,7 +194,7 @@ export class SimulationEngine {
     const average_wealth = agents.reduce((s, a) => s + a.wealth, 0) / agents.length;
     agents.forEach((a) => CapitalismRules.inequality_feedback(a, gini, average_wealth, params));
 
-    agents = demographicPhase(agents, general, simpleInheritance, year);
+    agents = demographicPhase(agents, general, simpleInheritance, year, this.carrying_capacity());
 
     const crisis = getCrisisForYear(year);
     if (crisis) handleCrisis('capitalism', agents, crisis, params, year);
@@ -177,7 +234,7 @@ export class SimulationEngine {
       const result = IslamRules.inheritance_redistribution(agent.wealth, heirs, params);
       this.waqf_fund_total += result.waqf_contribution;
     };
-    agents = demographicPhase(agents, general, islamInheritance, year);
+    agents = demographicPhase(agents, general, islamInheritance, year, this.carrying_capacity());
 
     const crisis = getCrisisForYear(year);
     if (crisis) handleCrisis('islam', agents, crisis, params, year);
@@ -203,9 +260,9 @@ export class SimulationEngine {
     SocialismRules.central_planning_error(agents, params, year);
     SocialismRules.leveling_resentment(agents, params, year);
 
-    agents = SocialismRules.dissent_suppression(agents, params, year);
+    agents = SocialismRules.dissent_suppression(agents, params, year, this.num_agents * 0.3);
 
-    agents = demographicPhase(agents, general, simpleInheritance, year);
+    agents = demographicPhase(agents, general, simpleInheritance, year, this.carrying_capacity());
 
     const crisis = getCrisisForYear(year);
     if (crisis) handleCrisis('socialism', agents, crisis, params, year);

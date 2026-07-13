@@ -197,9 +197,15 @@ export const SocialismRules = {
     });
   },
 
-  dissent_suppression: (agents, params, year) => {
+  dissent_suppression: (agents, params, year, min_population = 0) => {
     if (year % params.brain_drain_interval !== 0) return agents;
-    const fleeing_count = Math.floor(agents.length * params.brain_drain_rate);
+    // A fixed emigration rate compounding unchecked over centuries would
+    // eventually empty the country out entirely. In reality brain drain
+    // self-limits: as a population thins out, the people who remain are
+    // disproportionately those rooted enough to stay, so the outflow tapers
+    // off rather than continuing to erase a fixed share forever.
+    const room_to_lose = Math.max(0, agents.length - min_population);
+    const fleeing_count = Math.min(room_to_lose, Math.floor(agents.length * params.brain_drain_rate));
     if (fleeing_count === 0) return agents;
     const sorted = [...agents].sort((a, b) => b.productivity - a.productivity);
     const fleeing = new Set(sorted.slice(0, fleeing_count).map((a) => a.id));

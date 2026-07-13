@@ -126,11 +126,7 @@ export class Agent {
   }
 
   die(base_mortality_rate) {
-    // Mortality risk is flat in working-age adulthood, then accelerates
-    // smoothly (quadratically) past age 50 instead of jumping abruptly at 65.
-    const age_factor = this.age > 50 ? Math.pow((this.age - 50) / 50, 2) * 0.6 : 0;
-    const p = base_mortality_rate + age_factor;
-    return Math.random() < Math.min(1, p);
+    return Math.random() < mortalityProbability(this.age, base_mortality_rate);
   }
 
   get_net_wealth() {
@@ -143,6 +139,19 @@ function clampNormal(mean, stdDev, min, max) {
   let u2 = Math.random();
   const z = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
   return Math.min(max, Math.max(min, mean + z * stdDev));
+}
+
+// Gompertz-Makeham law of mortality: a small age-independent "background"
+// hazard (accidents, illness) plus a hazard that grows exponentially with
+// age. This keeps childhood and working-age mortality low (as in real life
+// tables) and concentrates risk in old age, instead of applying an adult-level
+// flat rate to toddlers. base_mortality_rate is calibrated as a multiplier
+// around the reference value of 0.01, so the UI slider scales the whole curve.
+export function mortalityProbability(age, base_mortality_rate) {
+  const scale = base_mortality_rate / 0.01;
+  const background = 0.003 * scale;
+  const age_risk = 0.00004 * scale * Math.exp(age * 0.085);
+  return Math.min(1, background + age_risk);
 }
 
 export { clampNormal };
